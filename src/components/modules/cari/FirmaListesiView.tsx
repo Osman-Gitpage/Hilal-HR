@@ -4,15 +4,29 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
-  Plus, Search, Building2, ArrowLeft,
-  Edit3, Trash2, Loader2, ChevronRight,
-  TrendingUp, TrendingDown, X, Users,
-  CheckCircle2, Clock, AlertTriangle,
+  ArrowLeft,
+  Building2,
+  CheckCircle2,
+  Clock,
+  LayoutGrid,
+  List,
+  Loader2,
+  Plus,
+  Search,
+  Users,
+  X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,200 +42,31 @@ import { useFirmaList, useFirmaSil } from "@/hooks/useCari";
 import { paraFormat } from "@/lib/cari";
 import type { FirmaListItem, ParaBirimi } from "@/types/cari";
 import { FirmaEkleModal } from "./FirmaEkleModal";
+import {
+  FirmaKartGrid,
+  FirmaTablo,
+  firmaDurumHesapla,
+  type FirmaDurum,
+} from "./FirmaListesiOgeleri";
 
-// ─── Para Birimi Renk Paleti ──────────────────────────────────────────────────
+// ─── Tipler ───────────────────────────────────────────────────────────────────
 
-const PB_RENK: Record<ParaBirimi, { bg: string; text: string; border: string }> = {
-  TRY: {
-    bg: "bg-indigo-100 dark:bg-indigo-900/30",
-    text: "text-indigo-700 dark:text-indigo-400",
-    border: "border-indigo-200 dark:border-indigo-800/50",
-  },
-  EUR: {
-    bg: "bg-emerald-100 dark:bg-emerald-900/30",
-    text: "text-emerald-700 dark:text-emerald-400",
-    border: "border-emerald-200 dark:border-emerald-800/50",
-  },
-  USD: {
-    bg: "bg-violet-100 dark:bg-violet-900/30",
-    text: "text-violet-700 dark:text-violet-400",
-    border: "border-violet-200 dark:border-violet-800/50",
-  },
-};
+type DurumFiltre = "tumu" | FirmaDurum;
+type SiralamaSecim = "kalan_desc" | "alacak_desc" | "ad_asc";
+type GorunumTipi = "tablo" | "kart";
 
-// ─── Firma Avatarı ────────────────────────────────────────────────────────────
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
 
-function FirmaAvatar({ ad, tamOdendi }: { ad: string; tamOdendi: boolean }) {
-  const harf = ad.trim().charAt(0).toUpperCase();
+function FirmaListesiSkeleton() {
   return (
-    <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 text-sm font-black transition-all
-      ${tamOdendi
-        ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
-        : "bg-primary/10 text-primary"
-      }`}
-    >
-      {harf}
-    </div>
-  );
-}
-
-// ─── Firma Kartı ──────────────────────────────────────────────────────────────
-
-interface FirmaKartiProps {
-  firma: FirmaListItem;
-  onDuzenle: () => void;
-  onSilIste: () => void;
-  onClick: () => void;
-}
-
-function FirmaKarti({ firma, onDuzenle, onSilIste, onClick }: FirmaKartiProps) {
-  const toplamAlacak = firma.bakiye.reduce((s, b) => s + b.alacak, 0);
-  const toplamKalan = firma.bakiye.reduce((s, b) => s + b.kalan, 0);
-  const tamOdendi = toplamAlacak > 0 && toplamKalan === 0;
-  const belgeSayisi = firma.bakiye.length;
-
-  return (
-    <div
-      className={`group relative rounded-2xl border bg-card cursor-pointer
-        transition-all duration-200 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:-translate-y-0.5
-        ${tamOdendi
-          ? "border-emerald-200/60 dark:border-emerald-900/40"
-          : "border-border/60 hover:border-border"
-        }`}
-      onClick={onClick}
-    >
-      {/* Aksiyon butonları - hover'da */}
-      <div className="absolute top-3 right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all duration-150 z-10">
-        <button
-          className="p-1.5 rounded-lg text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-all"
-          onClick={(e) => { e.stopPropagation(); onDuzenle(); }}
-          title="Düzenle"
-        >
-          <Edit3 className="h-3 w-3" />
-        </button>
-        <button
-          className="p-1.5 rounded-lg text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-all"
-          onClick={(e) => { e.stopPropagation(); onSilIste(); }}
-          title="Sil"
-        >
-          <Trash2 className="h-3 w-3" />
-        </button>
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-20 rounded-xl" />
+        ))}
       </div>
-
-      <div className="p-5">
-        {/* Üst: Avatar + Ad */}
-        <div className="flex items-start gap-3 mb-4 pr-14">
-          <FirmaAvatar ad={firma.ad} tamOdendi={tamOdendi} />
-          <div className="min-w-0 flex-1">
-            <p className="font-bold text-sm truncate group-hover:text-primary transition-colors leading-snug">
-              {firma.ad}
-            </p>
-            {firma.notlar ? (
-              <p className="text-xs text-muted-foreground truncate mt-0.5 leading-relaxed">{firma.notlar}</p>
-            ) : (
-              <p className="text-xs text-muted-foreground/40 mt-0.5">Not eklenmemiş</p>
-            )}
-          </div>
-        </div>
-
-        {/* Bakiye içeriği */}
-        {firma.bakiye.length > 0 ? (
-          <div className="space-y-3">
-            {/* Para birimi etiketleri */}
-            <div className="flex flex-wrap gap-1.5">
-              {firma.bakiye.map((b) => {
-                const renk = PB_RENK[b.para_birimi];
-                return (
-                  <span
-                    key={b.para_birimi}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${renk.bg} ${renk.text} ${renk.border}`}
-                  >
-                    {b.para_birimi}
-                    {b.kalan > 0
-                      ? <span className="font-normal opacity-80">{paraFormat(b.kalan, b.para_birimi)}</span>
-                      : <span className="font-normal opacity-60">Kapandı ✓</span>
-                    }
-                  </span>
-                );
-              })}
-            </div>
-
-            {/* Detay satırları */}
-            <div className="space-y-1.5 pt-0.5">
-              {firma.bakiye.map((b) => (
-                <div key={b.para_birimi} className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-muted-foreground flex items-center gap-1">
-                      <TrendingUp className="h-2.5 w-2.5" /> Alacak ({b.para_birimi})
-                    </span>
-                    <span className="font-semibold tabular-nums text-foreground/80">
-                      {paraFormat(b.alacak, b.para_birimi)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-muted-foreground flex items-center gap-1">
-                      <TrendingDown className="h-2.5 w-2.5 text-emerald-500" /> Ödenen
-                    </span>
-                    <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
-                      {paraFormat(b.odenen, b.para_birimi)}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="py-2 flex items-center gap-2 text-xs text-muted-foreground/50">
-            <div className="h-5 w-5 rounded-lg bg-muted/60 flex items-center justify-center">
-              <TrendingUp className="h-3 w-3" />
-            </div>
-            Henüz belge yok
-          </div>
-        )}
-      </div>
-
-      {/* Alt çizgi + ok */}
-      <div className="px-5 py-2.5 border-t border-border/40 bg-muted/10 rounded-b-2xl flex items-center justify-between">
-        <span className="text-[11px] text-muted-foreground">
-          {belgeSayisi > 0 ? `${belgeSayisi} para birimi` : "Belge bekleniyor"}
-        </span>
-        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/30 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
-      </div>
-    </div>
-  );
-}
-
-// ─── Skeleton ────────────────────────────────────────────────────────────────
-
-function FirmaSkeleton() {
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <Skeleton key={i} className="h-52 rounded-2xl" />
-      ))}
-    </div>
-  );
-}
-
-// ─── Özet İstatistik Kartı ───────────────────────────────────────────────────
-
-function StatKart({
-  label, deger, icon: Icon, className
-}: {
-  label: string;
-  deger: string | number;
-  icon: React.ElementType;
-  className?: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-muted/30 border border-border/40">
-      <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${className}`}>
-        <Icon className="h-4 w-4" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">{label}</p>
-        <p className="text-lg font-black leading-tight">{deger}</p>
-      </div>
+      <Skeleton className="h-10 rounded-xl" />
+      <Skeleton className="h-80 rounded-xl" />
     </div>
   );
 }
@@ -231,29 +76,95 @@ function StatKart({
 export function FirmaListesiView() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const aramaInputRef = React.useRef<HTMLInputElement>(null);
 
   const { data: firmalar = [], isLoading } = useFirmaList();
   const { mutateAsync: firmaSil } = useFirmaSil();
 
   const [arama, setArama] = React.useState("");
-  const [aramaDebounce, setAramaDebounce] = React.useState("");
-  const [modalAcik, setModalAcik] = React.useState(searchParams.get("yeni") === "1");
-  const [duzenlenecek, setDuzenlenecek] = React.useState<FirmaListItem | undefined>();
+  const [durumFiltre, setDurumFiltre] = React.useState<DurumFiltre>("tumu");
+  const [siralama, setSiralama] = React.useState<SiralamaSecim>("kalan_desc");
+  const [gorunum, setGorunum] = React.useState<GorunumTipi>("tablo");
+
+  const [modalAcik, setModalAcik] = React.useState(
+    searchParams.get("yeni") === "1"
+  );
+  const [duzenlenecek, setDuzenlenecek] = React.useState<
+    FirmaListItem | undefined
+  >();
   const [silinecek, setSilinecek] = React.useState<FirmaListItem | null>(null);
   const [siliniyor, setSiliniyor] = React.useState(false);
 
+  // "/" kısayolu ile arama kutusuna odaklan
   React.useEffect(() => {
-    const t = setTimeout(() => setAramaDebounce(arama), 300);
-    return () => clearTimeout(t);
-  }, [arama]);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === "/" &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA"
+      ) {
+        e.preventDefault();
+        aramaInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
-  const filtreli = aramaDebounce
-    ? firmalar.filter((f) =>
-        f.ad.toLowerCase().includes(aramaDebounce.toLowerCase()) ||
-        (f.notlar ?? "").toLowerCase().includes(aramaDebounce.toLowerCase())
-      )
-    : firmalar;
+  // ── İstatistikler ──
+  const ozet = React.useMemo(() => {
+    let acikSayisi = 0;
+    let kapandiSayisi = 0;
+    let bosSayisi = 0;
+    const kalanlar: Record<ParaBirimi, number> = { TRY: 0, EUR: 0, USD: 0 };
 
+    for (const f of firmalar) {
+      const { durum } = firmaDurumHesapla(f);
+      if (durum === "acik") acikSayisi++;
+      else if (durum === "kapandi") kapandiSayisi++;
+      else bosSayisi++;
+
+      for (const b of f.bakiye) {
+        kalanlar[b.para_birimi] = (kalanlar[b.para_birimi] ?? 0) + b.kalan;
+      }
+    }
+
+    return { acikSayisi, kapandiSayisi, bosSayisi, kalanlar };
+  }, [firmalar]);
+
+  // ── Filtreleme ve Sıralama ──
+  const gosterilenFirmalar = React.useMemo(() => {
+    const q = arama.trim().toLowerCase();
+
+    const filtreli = firmalar.filter((f) => {
+      if (durumFiltre !== "tumu") {
+        const { durum } = firmaDurumHesapla(f);
+        if (durum !== durumFiltre) return false;
+      }
+      if (!q) return true;
+      return (
+        f.ad.toLowerCase().includes(q) ||
+        (f.vergi_no ?? "").toLowerCase().includes(q) ||
+        (f.telefon ?? "").toLowerCase().includes(q) ||
+        (f.email ?? "").toLowerCase().includes(q) ||
+        (f.notlar ?? "").toLowerCase().includes(q)
+      );
+    });
+
+    return [...filtreli].sort((a, b) => {
+      if (siralama === "ad_asc") {
+        return a.ad.localeCompare(b.ad, "tr");
+      }
+      const hesapA = firmaDurumHesapla(a);
+      const hesapB = firmaDurumHesapla(b);
+      if (siralama === "kalan_desc") {
+        return hesapB.toplamKalan - hesapA.toplamKalan;
+      }
+      return hesapB.toplamAlacak - hesapA.toplamAlacak;
+    });
+  }, [firmalar, arama, durumFiltre, siralama]);
+
+  // ── İşlemler ──
   const handleSil = async () => {
     if (!silinecek) return;
     setSiliniyor(true);
@@ -280,177 +191,308 @@ export function FirmaListesiView() {
     setDuzenlenecek(undefined);
   };
 
-  // İstatistikler
-  const toplamKalanTry = firmalar
-    .flatMap((f) => f.bakiye)
-    .filter((b) => b.para_birimi === "TRY")
-    .reduce((s, b) => s + b.kalan, 0);
-
-  const bakiyeliCount = firmalar.filter((f) => f.bakiye.some((b) => b.kalan > 0)).length;
-  const kapananCount = firmalar.filter((f) => f.bakiye.length > 0 && f.bakiye.every((b) => b.kalan === 0)).length;
-  const belgesiYokCount = firmalar.filter((f) => f.bakiye.length === 0).length;
+  const acikParaBirimleri = (["TRY", "EUR", "USD"] as ParaBirimi[]).filter(
+    (pb) => ozet.kalanlar[pb] > 0
+  );
 
   return (
-    <div className="space-y-6 pb-10">
-
+    <div className="space-y-5 pb-10">
       {/* ── Başlık ── */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="flex items-start gap-3">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={() => router.push("/cari")}
-            className="gap-1.5 -ml-1 mt-0.5 text-muted-foreground hover:text-foreground h-8"
+            className="h-9 w-9 rounded-lg shrink-0"
+            title="Cari Modülüne Dön"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Geri
+            <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
-            <div className="flex items-center gap-2 mb-0.5">
-              <Building2 className="h-4 w-4 text-primary/60" />
-              <span className="text-xs font-semibold text-muted-foreground tracking-widest uppercase">
-                Cari Firmalar
-              </span>
-            </div>
-            <h1 className="text-2xl font-black tracking-tight">Firma Listesi</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              {firmalar.length} firma kayıtlı
-              {toplamKalanTry > 0 && (
-                <span className="text-amber-600 dark:text-amber-400 font-semibold"> · {paraFormat(toplamKalanTry, "TRY")} açık bakiye</span>
-              )}
+            <h1 className="text-xl font-bold tracking-tight text-foreground">
+              Firmalar
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Cari hesaplar, açık bakiyeler ve tahsilat takibi
             </p>
           </div>
         </div>
+
         <Button
-          onClick={() => { setDuzenlenecek(undefined); setModalAcik(true); }}
-          className="gap-1.5 h-9"
+          onClick={() => {
+            setDuzenlenecek(undefined);
+            setModalAcik(true);
+          }}
+          className="gap-1.5"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" />
           Yeni Firma
         </Button>
       </div>
 
-      {/* ── İstatistik Kartları ── */}
-      {!isLoading && firmalar.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <StatKart
-            label="Toplam Firma"
-            deger={firmalar.length}
-            icon={Users}
-            className="bg-primary/10 text-primary"
-          />
-          <StatKart
-            label="Açık Bakiye"
-            deger={bakiyeliCount}
-            icon={AlertTriangle}
-            className="bg-amber-500/10 text-amber-600 dark:text-amber-400"
-          />
-          <StatKart
-            label="Kapanan"
-            deger={kapananCount}
-            icon={CheckCircle2}
-            className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-          />
-          <StatKart
-            label="Belgesi Yok"
-            deger={belgesiYokCount}
-            icon={Clock}
-            className="bg-muted text-muted-foreground"
-          />
-        </div>
-      )}
-
-      {/* ── Arama ── */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/60 pointer-events-none" />
-        <Input
-          placeholder="Firma ara…"
-          value={arama}
-          onChange={(e) => setArama(e.target.value)}
-          className="pl-9 h-9 text-sm bg-muted/30 border-transparent focus:border-border focus:bg-background transition-all"
-        />
-        {arama && (
-          <button
-            onClick={() => setArama("")}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
-
-      {/* ── Kart Grid ── */}
       {isLoading ? (
-        <FirmaSkeleton />
-      ) : filtreli.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <div className="h-16 w-16 rounded-2xl bg-muted/40 border border-border/40 flex items-center justify-center mb-4">
-            <Building2 className="h-7 w-7 text-muted-foreground/30" />
-          </div>
-          <p className="text-base font-semibold text-foreground/70">
-            {arama ? "Firma bulunamadı" : "Henüz firma eklenmemiş"}
-          </p>
-          <p className="text-sm text-muted-foreground/50 mt-1">
-            {arama ? `"${arama}" ile eşleşen kayıt yok` : "Cari belgelerinizi firmalarla ilişkilendirin"}
-          </p>
-          {arama ? (
-            <button
-              onClick={() => setArama("")}
-              className="mt-4 text-sm text-primary hover:underline flex items-center gap-1"
-            >
-              <X className="h-3.5 w-3.5" /> Aramayı temizle
-            </button>
-          ) : (
-            <Button
-              className="mt-5 gap-1.5"
-              onClick={() => { setDuzenlenecek(undefined); setModalAcik(true); }}
-            >
-              <Plus className="h-4 w-4" />
-              İlk Firmayı Ekle
-            </Button>
-          )}
-        </div>
+        <FirmaListesiSkeleton />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtreli.map((firma) => (
-            <FirmaKarti
-              key={firma.id}
-              firma={firma}
-              onDuzenle={() => handleDuzenle(firma)}
-              onSilIste={() => setSilinecek(firma)}
-              onClick={() => router.push(`/cari?firmaId=${firma.id}`)}
+        <>
+          {/* ── KPI Şeridi ── */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-border bg-card px-4 py-3.5 flex items-center gap-3">
+              <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Users className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Toplam Firma</p>
+                <p className="text-lg font-bold tabular-nums leading-tight">
+                  {firmalar.length}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card px-4 py-3.5 flex items-center gap-3">
+              <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Clock className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Açık Bakiyeli</p>
+                <p className="text-lg font-bold tabular-nums leading-tight">
+                  {ozet.acikSayisi}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card px-4 py-3.5 flex items-center gap-3">
+              <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Kapanmış Hesap</p>
+                <p className="text-lg font-bold tabular-nums leading-tight">
+                  {ozet.kapandiSayisi}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card px-4 py-3.5 flex flex-col justify-center">
+              <p className="text-xs text-muted-foreground mb-1">
+                Toplam Kalan Alacak
+              </p>
+              {acikParaBirimleri.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {acikParaBirimleri.map((pb) => (
+                    <span
+                      key={pb}
+                      className="text-sm font-bold tabular-nums text-foreground"
+                    >
+                      {paraFormat(ozet.kalanlar[pb], pb)}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  {paraFormat(0, "TRY")}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* ── Filtre, Sıralama ve Görünüm Çubuğu ── */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            {/* Sol: Durum Filtreleri */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(
+                [
+                  { id: "tumu", etiket: "Tümü", sayi: firmalar.length },
+                  { id: "acik", etiket: "Açık Bakiye", sayi: ozet.acikSayisi },
+                  { id: "kapandi", etiket: "Kapandı", sayi: ozet.kapandiSayisi },
+                  { id: "bos", etiket: "Belge Yok", sayi: ozet.bosSayisi },
+                ] as { id: DurumFiltre; etiket: string; sayi: number }[]
+              ).map((tab) => {
+                const aktif = durumFiltre === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setDurumFiltre(tab.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
+                      aktif
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-muted/50"
+                    }`}
+                  >
+                    <span>{tab.etiket}</span>
+                    <span
+                      className={`tabular-nums text-[11px] ${
+                        aktif ? "opacity-80" : "opacity-60"
+                      }`}
+                    >
+                      {tab.sayi}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Sağ: Arama + Sıralama + Görünüm */}
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                <Input
+                  ref={aramaInputRef}
+                  value={arama}
+                  onChange={(e) => setArama(e.target.value)}
+                  placeholder="Firma, vergi no, tel ara… (/)"
+                  className="pl-8 pr-7 h-9 text-xs"
+                />
+                {arama && (
+                  <button
+                    type="button"
+                    onClick={() => setArama("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <Select
+                value={siralama}
+                onValueChange={(v) => setSiralama(v as SiralamaSecim)}
+              >
+                <SelectTrigger className="h-9 text-xs w-[170px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="kalan_desc">Kalan Bakiye (Yüksek)</SelectItem>
+                  <SelectItem value="alacak_desc">Toplam Alacak (Yüksek)</SelectItem>
+                  <SelectItem value="ad_asc">Firma Adı (A → Z)</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <div className="inline-flex items-center rounded-lg border border-border bg-card p-0.5">
+                <Button
+                  type="button"
+                  variant={gorunum === "tablo" ? "secondary" : "ghost"}
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => setGorunum("tablo")}
+                  title="Tablo Görünümü"
+                >
+                  <List className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant={gorunum === "kart" ? "secondary" : "ghost"}
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => setGorunum("kart")}
+                  title="Kart Görünümü"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Liste / Boş Durum ── */}
+          {gosterilenFirmalar.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-card/50 py-16 px-4 text-center">
+              <div className="h-12 w-12 rounded-xl bg-muted flex items-center justify-center mx-auto mb-3">
+                <Building2 className="h-5 w-5 text-muted-foreground" />
+              </div>
+              {arama || durumFiltre !== "tumu" ? (
+                <>
+                  <p className="text-sm font-semibold text-foreground">
+                    Eşleşen firma bulunamadı
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Arama veya durum filtresini değiştirerek tekrar deneyin.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-4"
+                    onClick={() => {
+                      setArama("");
+                      setDurumFiltre("tumu");
+                    }}
+                  >
+                    Filtreleri Temizle
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold text-foreground">
+                    Henüz kayıtlı firma yok
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Cari hesap ve belge takibi için ilk firmanızı ekleyin.
+                  </p>
+                  <Button
+                    size="sm"
+                    className="mt-4 gap-1.5"
+                    onClick={() => setModalAcik(true)}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Yeni Firma Ekle
+                  </Button>
+                </>
+              )}
+            </div>
+          ) : gorunum === "tablo" ? (
+            <FirmaTablo
+              firmalar={gosterilenFirmalar}
+              onDetay={(id) => router.push(`/cari/firma/${id}`)}
+              onYeniBelge={(id) => router.push(`/cari/belge/yeni?firma_id=${id}`)}
+              onDuzenle={handleDuzenle}
+              onSilIste={setSilinecek}
             />
-          ))}
-        </div>
+          ) : (
+            <FirmaKartGrid
+              firmalar={gosterilenFirmalar}
+              onDetay={(id) => router.push(`/cari/firma/${id}`)}
+              onYeniBelge={(id) => router.push(`/cari/belge/yeni?firma_id=${id}`)}
+              onDuzenle={handleDuzenle}
+              onSilIste={setSilinecek}
+            />
+          )}
+        </>
       )}
 
-      {/* ── Firma Ekle/Düzenle Modal ── */}
+      {/* ── Firma Ekle / Düzenle Modal ── */}
       <FirmaEkleModal
         acik={modalAcik}
         onKapat={handleModalKapat}
         mevcutFirma={duzenlenecek}
       />
 
-      {/* ── Silme Onayı ── */}
-      <AlertDialog open={!!silinecek} onOpenChange={(o) => !o && setSilinecek(null)}>
+      {/* ── Silme Onay Dialog ── */}
+      <AlertDialog
+        open={!!silinecek}
+        onOpenChange={(o) => !o && setSilinecek(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Firmayı sil?</AlertDialogTitle>
+            <AlertDialogTitle>Firmayı Sil</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{silinecek?.ad}</strong> firma kaydı kalıcı olarak silinecek.
-              Bu firmaya bağlı belgeler silinmez; ancak firma bağlantısını kaybeder.
-              Bu işlem geri alınamaz.
+              <strong>{silinecek?.ad}</strong> firmasını silmek istediğinize emin
+              misiniz?{" "}
+              {silinecek && silinecek.bakiye.length > 0
+                ? "Bu firmaya bağlı belgeler firma bağlantısından ayrılacaktır."
+                : "Bu işlem geri alınamaz."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={siliniyor}>İptal</AlertDialogCancel>
+            <AlertDialogCancel disabled={siliniyor}>Vazgeç</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleSil}
               disabled={siliniyor}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {siliniyor && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
-              Evet, Sil
+              {siliniyor ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+              ) : null}
+              Sil
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
