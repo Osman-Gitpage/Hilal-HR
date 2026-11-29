@@ -16,12 +16,26 @@ export type DosyaTipi = "PDF" | "Word";
 /** Dosya kategorisi: belge–dekont çifti veya serbest dosya */
 export type DosyaKategori = "belge" | "dekont" | "diger";
 
+/** Belgeye bağlı belge–dekont çiftlerinin tamlık durumu */
+export type CiftDosyaDurumu =
+  | "tam"
+  | "dekont_eksik"
+  | "belge_eksik"
+  | "her_ikisi_eksik"
+  | "cift_yok";
+
 // ── Temel Kayıt Tipleri ──────────────────────────────────────────────────────
 
 export interface Firma {
   id: string;
   ad: string;
+  vergi_no: string | null;
+  telefon: string | null;
+  email: string | null;
+  adres: string | null;
   notlar: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface Belge {
@@ -81,6 +95,10 @@ export interface BelgeListItem extends Belge {
   odeme_durumu: OdemeDurumu;
   /** tarih + 30 gün geçmiş AND durum != odendi */
   gecikmiş: boolean;
+  /** Çiftlerdeki belge/dekont dosya tamlık durumu */
+  cift_dosya_durumu: CiftDosyaDurumu;
+  /** Eksik çiftlerin kısa açıklaması (tam ise null) */
+  eksik_cift_detay?: string | null;
   odemeler?: Odeme[];
 }
 
@@ -113,6 +131,15 @@ export interface CariKpi {
 }
 
 // ── Form / Action Payload Tipleri ────────────────────────────────────────────
+
+export interface FirmaPayload {
+  ad: string;
+  vergi_no?: string | null;
+  telefon?: string | null;
+  email?: string | null;
+  adres?: string | null;
+  notlar?: string | null;
+}
 
 export interface BelgePayload {
   firma_id?: string | null;
@@ -170,4 +197,6 @@ export interface BelgeListFiltre {
   arama?: string;
   firma_id?: string;
   yil?: number;  // Fatura tarihi yıl filtresi (01.01.YYYY – 31.12.YYYY)
+  dosya_durumu?: CiftDosyaDurumu | "eksik";
+  para_birimleri?: ParaBirimi[];
 }

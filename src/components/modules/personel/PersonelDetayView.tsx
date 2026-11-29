@@ -280,18 +280,18 @@ function IstenCikarDialog({
 function MicroDocThumbnail({ type }: { type: string }) {
   if (type === "photo") {
     return (
-      <div className="w-16 h-20 bg-gradient-to-b from-sky-100 to-indigo-100 dark:from-zinc-800 dark:to-zinc-700 rounded border border-zinc-200 dark:border-zinc-600 flex flex-col items-center justify-end overflow-hidden shadow-xs relative p-1">
+      <div className="w-16 h-20 bg-muted rounded border border-border flex flex-col items-center justify-end overflow-hidden shadow-xs relative p-1">
         <div className="w-8 h-8 rounded-full bg-zinc-300 dark:bg-zinc-600 mb-1 border border-zinc-400 dark:border-zinc-500 overflow-hidden flex items-center justify-center">
           <User className="w-5 h-5 text-zinc-500 dark:text-zinc-300" />
         </div>
-        <div className="w-12 h-6 bg-indigo-600 dark:bg-indigo-500 rounded-t-full" />
+        <div className="w-12 h-6 bg-zinc-600 dark:bg-zinc-400 rounded-t-full" />
       </div>
     );
   }
 
   if (type === "idcard") {
     return (
-      <div className="w-20 h-14 bg-gradient-to-r from-sky-50 to-indigo-50 dark:from-zinc-800 dark:to-zinc-700 rounded-md border border-zinc-300 dark:border-zinc-600 p-1.5 shadow-xs flex items-center gap-1.5 relative">
+      <div className="w-20 h-14 bg-muted rounded-md border border-border p-1.5 shadow-xs flex items-center gap-1.5 relative">
         <div className="w-5 h-6 bg-zinc-200 dark:bg-zinc-600 rounded flex items-center justify-center border border-zinc-300">
           <User className="w-3.5 h-3.5 text-zinc-500" />
         </div>
@@ -361,7 +361,7 @@ function MicroDocThumbnail({ type }: { type: string }) {
       </div>
       <div className="w-full pt-1 border-t border-zinc-100 dark:border-zinc-700 flex justify-between">
         <div className="w-3 h-1 bg-zinc-300 rounded" />
-        <div className="w-4 h-1 bg-indigo-400 rounded" />
+        <div className="w-4 h-1 bg-zinc-400 rounded" />
       </div>
     </div>
   );
@@ -670,10 +670,10 @@ function EvrakKontrolReal({
       </div>
 
       {/* ── Şablon İle Hızlı Belge Üret & İndir Barı ── */}
-      <div className="p-4 bg-gradient-to-r from-purple-500/10 via-indigo-500/10 to-blue-500/10 dark:from-purple-950/40 dark:to-indigo-950/40 border border-purple-200/80 dark:border-purple-800/60 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+      <div className="p-4 bg-slate-50/70 dark:bg-slate-900/30 border border-slate-200/80 dark:border-slate-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
         <div>
           <h4 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             Şablon İle Hızlı Belge Üret & İndir
           </h4>
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
@@ -684,37 +684,37 @@ function EvrakKontrolReal({
           <Button
             variant="outline"
             size="sm"
-            className="h-8 text-xs bg-white dark:bg-zinc-900 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950 text-purple-700 dark:text-purple-300 font-medium shadow-2xs cursor-pointer"
+            className="h-8 text-xs font-medium cursor-pointer"
             onClick={() => {
               setFormSablonTip("gorevlendirme");
               setFormDialogAcik(true);
             }}
           >
-            <FileText className="w-3.5 h-3.5 mr-1 text-purple-500" />
+            <FileText className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
             Görevlendirme
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="h-8 text-xs bg-white dark:bg-zinc-900 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950 text-purple-700 dark:text-purple-300 font-medium shadow-2xs cursor-pointer"
+            className="h-8 text-xs font-medium cursor-pointer"
             onClick={() => {
               setFormSablonTip("kkd_zimmet");
               setFormDialogAcik(true);
             }}
           >
-            <ShieldCheck className="w-3.5 h-3.5 mr-1 text-indigo-500" />
+            <ShieldCheck className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
             KKD Zimmet
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="h-8 text-xs bg-white dark:bg-zinc-900 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950 text-purple-700 dark:text-purple-300 font-medium shadow-2xs cursor-pointer"
+            className="h-8 text-xs font-medium cursor-pointer"
             onClick={() => {
               setFormSablonTip("izin_formu");
               setFormDialogAcik(true);
             }}
           >
-            <Calendar className="w-3.5 h-3.5 mr-1 text-blue-500" />
+            <Calendar className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
             İzin Formu
           </Button>
         </div>
@@ -969,7 +969,7 @@ function EvrakKontrolReal({
                         ) : (
                           <button
                             onClick={() => handleYukleTetikle(item.kategori)}
-                            className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#7c3aed] border border-purple-200 font-semibold text-[11px] hover:bg-purple-100 transition-colors cursor-pointer"
+                            className="px-2.5 py-1 rounded-md bg-muted text-foreground border border-border font-medium text-xs hover:bg-muted/80 transition-colors cursor-pointer"
                           >
                             + Yükle
                           </button>
@@ -987,9 +987,9 @@ function EvrakKontrolReal({
         <div className="xl:col-span-3 space-y-4">
           <div
             onClick={() => handleYukleTetikle()}
-            className="p-5 rounded-2xl border-2 border-dashed border-purple-200 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20 text-center space-y-2.5 cursor-pointer hover:bg-purple-50/80 dark:hover:bg-purple-950/40 transition-colors"
+            className="p-5 rounded-xl border border-dashed border-border bg-muted/20 text-center space-y-2.5 cursor-pointer hover:bg-muted/40 transition-colors"
           >
-            <div className="w-11 h-11 rounded-full bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center text-[#7c3aed] mx-auto shadow-2xs">
+            <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-muted-foreground mx-auto">
               <UploadCloud className="w-5 h-5" />
             </div>
             <div>
@@ -998,7 +998,7 @@ function EvrakKontrolReal({
               </h4>
               <p className="text-[11px] text-zinc-400 mt-0.5">
                 Dosya seçmek için{" "}
-                <span className="text-[#7c3aed] font-semibold underline">tıklayın</span>
+                <span className="text-foreground font-semibold underline">tıklayın</span>
               </p>
               <p className="text-[10px] text-zinc-400 mt-0.5">
                 PDF, JPG, PNG (Max. 10MB)
@@ -1152,7 +1152,7 @@ export function PersonelDetayView({ personelId }: { personelId: string }) {
           </button>
 
           {/* User Avatar */}
-          <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-violet-500 to-indigo-600 flex items-center justify-center text-white font-bold text-base shadow-sm shrink-0">
+          <div className="w-10 h-10 rounded-full bg-zinc-900 dark:bg-zinc-100 flex items-center justify-center text-white dark:text-zinc-900 font-semibold text-sm shrink-0">
             {initials}
           </div>
 
@@ -1545,7 +1545,7 @@ export function PersonelDetayView({ personelId }: { personelId: string }) {
               {/* 4 Stat Cards Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Stat 1: Yıllık İzin Hakkı */}
-                <div className="p-4 rounded-xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/30 flex items-start justify-between">
+                <div className="p-4 rounded-xl bg-card border border-border flex items-start justify-between">
                   <div>
                     <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                       Yıllık İzin Hakkı
@@ -1557,13 +1557,13 @@ export function PersonelDetayView({ personelId }: { personelId: string }) {
                       Toplam hak
                     </span>
                   </div>
-                  <div className="w-9 h-9 rounded-lg bg-purple-100 dark:bg-purple-900/40 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/40 flex items-center justify-center shrink-0">
                     <Calendar className="w-4 h-4" />
                   </div>
                 </div>
 
                 {/* Stat 2: Kullanılan İzin */}
-                <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 flex items-start justify-between">
+                <div className="p-4 rounded-xl bg-card border border-border flex items-start justify-between">
                   <div>
                     <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                       Kullanılan İzin
@@ -1575,13 +1575,13 @@ export function PersonelDetayView({ personelId }: { personelId: string }) {
                       Bu yıl
                     </span>
                   </div>
-                  <div className="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center shrink-0">
                     <CalendarCheck className="w-4 h-4" />
                   </div>
                 </div>
 
                 {/* Stat 3: Kalan İzin */}
-                <div className="p-4 rounded-xl bg-sky-50/70 dark:bg-sky-950/20 border border-sky-100 dark:border-sky-900/30 flex items-start justify-between">
+                <div className="p-4 rounded-xl bg-card border border-border flex items-start justify-between">
                   <div>
                     <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                       Kalan İzin
@@ -1593,13 +1593,13 @@ export function PersonelDetayView({ personelId }: { personelId: string }) {
                       Kalan hak
                     </span>
                   </div>
-                  <div className="w-9 h-9 rounded-lg bg-sky-100 dark:bg-sky-900/40 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200/60 dark:border-sky-800/40 flex items-center justify-center shrink-0">
                     <Clock className="w-4 h-4" />
                   </div>
                 </div>
 
                 {/* Stat 4: Bekleyen İzin */}
-                <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30 flex items-start justify-between">
+                <div className="p-4 rounded-xl bg-card border border-border flex items-start justify-between">
                   <div>
                     <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                       Bekleyen İzin
@@ -1611,7 +1611,7 @@ export function PersonelDetayView({ personelId }: { personelId: string }) {
                       Onay bekliyor
                     </span>
                   </div>
-                  <div className="w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40 flex items-center justify-center shrink-0">
                     <AlertCircle className="w-4 h-4" />
                   </div>
                 </div>

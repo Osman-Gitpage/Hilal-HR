@@ -1,7 +1,17 @@
 // ─── Cari Modülü — Saf Yardımcı Fonksiyonlar ────────────────────────────────
 // Hiçbir DB / I/O bağımlılığı yoktur; her yerden import edilebilir.
 
-import type { ParaBirimi, BelgeTur, OdemeDurumu, Odeme, OdemeYontem } from "@/types/cari";
+import type {
+  ParaBirimi,
+  BelgeTur,
+  OdemeDurumu,
+  Odeme,
+  OdemeYontem,
+  BelgeListItem,
+  FirmaBakiye,
+  CiftDosyaDurumu,
+  DosyaKategori,
+} from "@/types/cari";
 
 // ── Para Birimi & Kur Formatla ───────────────────────────────────────────────
 
@@ -55,6 +65,8 @@ export function odenenToplamTl(odemeler: Odeme[]): number {
   return odemeler.reduce((sum, o) => sum + odemeTlKarsiligi(o), 0);
 }
 
+export const ODEME_TOLERANS_TL = 0.05;
+
 /**
  * Belgenin kalan borcunu hesaplar (negatif olamaz).
  * Kuruş/ondalık yuvarlama farkları için 0.05 TL tolerans uygulanır.
@@ -63,8 +75,15 @@ export function odenenToplamTl(odemeler: Odeme[]): number {
  */
 export function kalanHesapla(belgeNormalTutar: number, odenenTl: number): number {
   const fark = belgeNormalTutar - odenenTl;
-  if (fark <= 0 || Math.abs(fark) < 0.05) return 0;
+  if (fark <= 0 || Math.abs(fark) < ODEME_TOLERANS_TL) return 0;
   return fark;
+}
+
+/**
+ * Girilen ödemenin TL karşılığının kalan borcu (%100 + 0.05 TL tolerans) aşıp aşmadığını kontrol eder.
+ */
+export function odemeAsimiVarMi(kalanTl: number, eklenecekTl: number): boolean {
+  return eklenecekTl > Math.max(0, kalanTl) + ODEME_TOLERANS_TL;
 }
 
 // ── Ödeme Durumu ─────────────────────────────────────────────────────────────
@@ -190,5 +209,106 @@ export function odemeYontemBadgeClass(yontem: OdemeYontem): string {
     default:
       return "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400";
   }
+}
+
+// ── Firma Bakiye Hesaplama ───────────────────────────────────────────────────
+
+/**
+ * Belge listesinden para birimi bazlı firma bakiye özetini hesaplar.
+ * Alacak belgenin kendi para biriminde toplanır; ödenen tutar ise
+ * TL karşılığı belge kuruna bölünerek belgenin para birimine çevrilir.
+ */
+export function hesaplaFirmaBakiyeleri(belgeler: BelgeListItem[]): FirmaBakiye[] {
+  const PB_LIST: ParaBirimi[] = ["TRY", "EUR", "USD"];
+  const ozet: Record<ParaBirimi, { alacak: number; odenen: number }> = {
+    TRY: { alacak: 0, odenen: 0 },
+    EUR: { alacak: 0, odenen: 0 },
+    USD: { alacak: 0, odenen: 0 },
+  };
+
+  for (const b of belgeler) {
+    const pb = b.para_birimi;
+    if (!ozet[pb]) continue;
+    ozet[pb].alacak += b.tutar;
+    ozet[pb].odenen += b.odenen_toplam_tl / Math.max(b.kur, 0.0001);
+  }
+
+  return PB_LIST.map((pb) => {
+    const alacak = ozet[pb].alacak;
+    const odenen = ozet[pb].odenen;
+    const kalan = alacak - odenen < 0.005 ? 0 : alacak - odenen;
+    return {
+      para_birimi: pb,
+      alacak,
+      odenen,
+      kalan,
+    };
+  }).filter((b) => b.alacak > 0);
+}
+
+// ── Çift Dosya Tamlık Kontrolü ───────────────────────────────────────────────
+
+export interface CiftDosyaAnaliz {
+  durum: CiftDosyaDurumu;
+  ozet: string | null;
+}
+
+/**
+ * Belgeye bağlı dosyaları inceleyerek çiftlerdeki belge/dekont eksikliğini tespit eder.
+ * Yalnızca `kategori` değeri 'belge' veya 'dekont' olup `cift_no` atanmış kayıtlar çift sayılır.
+ */
+export function hesaplaCiftDosyaDurumu(
+  dosyalar: ReadonlyArray<{ kategori?: DosyaKategori | string | null; cift_no?: number | null }>
+): CiftDosyaAnaliz {
+  const ciftler = new Map<number, { belge: boolean; dekont: boolean }>();
+
+  for (const d of dosyalar) {
+    if ((d.kategori !== "belge" && d.kategori !== "dekont") || d.cift_no == null) {
+      continue;
+    }
+    const mevcut = ciftler.get(d.cift_no) ?? { belge: false, dekont: false };
+    if (d.kategori === "belge") mevcut.belge = true;
+    if (d.kategori === "dekont") mevcut.dekont = true;
+    ciftler.set(d.cift_no, mevcut);
+  }
+
+  if (ciftler.size === 0) {
+    return { durum: "cift_yok", ozet: "Belge & dekont çifti yok" };
+  }
+
+  const dekontEksikNolar: number[] = [];
+  const belgeEksikNolar: number[] = [];
+
+  for (const [ciftNo, v] of [...ciftler.entries()].sort((a, b) => a[0] - b[0])) {
+    if (v.belge && !v.dekont) dekontEksikNolar.push(ciftNo);
+    else if (!v.belge && v.dekont) belgeEksikNolar.push(ciftNo);
+  }
+
+  if (dekontEksikNolar.length === 0 && belgeEksikNolar.length === 0) {
+    return { durum: "tam", ozet: null };
+  }
+
+  if (dekontEksikNolar.length > 0 && belgeEksikNolar.length > 0) {
+    return {
+      durum: "her_ikisi_eksik",
+      ozet: `Dekont (#${dekontEksikNolar.join(", #")}) ve Belge (#${belgeEksikNolar.join(", #")}) eksik`,
+    };
+  }
+
+  if (dekontEksikNolar.length > 0) {
+    return {
+      durum: "dekont_eksik",
+      ozet: dekontEksikNolar.length === 1 && ciftler.size === 1
+        ? "Dekont eksik"
+        : `Dekont eksik (#${dekontEksikNolar.join(", #")})`,
+    };
+  }
+
+  return {
+    durum: "belge_eksik",
+    ozet: belgeEksikNolar.length === 1 && ciftler.size === 1
+      ? "Belge eksik"
+      : `Belge eksik (#${belgeEksikNolar.join(", #")})`,
+  };
 }
 

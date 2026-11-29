@@ -6,11 +6,12 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSirketStore } from "@/stores/sirketStore";
 import { QUERY_KEYS } from "@/lib/constants";
-import type { BelgeListFiltre } from "@/types/cari";
+import type { BelgeListFiltre, FirmaPayload } from "@/types/cari";
 
 import {
   // Firma
   firmaListesiGetir,
+  firmaDetayGetir,
   firmaEkle,
   firmaGuncelle,
   firmaSil,
@@ -88,6 +89,19 @@ export function useFirmaList() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// FİRMA DETAY
+// ═══════════════════════════════════════════════════════════════════════════════
+
+export function useFirmaDetay(firmaId: string | null) {
+  return useQuery({
+    queryKey: QUERY_KEYS.CARI_FIRMA_DETAY(firmaId ?? ""),
+    queryFn: () => firmaDetayGetir(firmaId!),
+    enabled: !!firmaId,
+    staleTime: 60_000,
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // INVALIDATION HELPERS
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -110,6 +124,9 @@ export function useInvalidateCari() {
       sirketId &&
       qc.invalidateQueries({ queryKey: QUERY_KEYS.CARI_FIRMA_LIST(sirketId) }),
 
+    invalidateFirmaDetay: (firmaId: string) =>
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.CARI_FIRMA_DETAY(firmaId) }),
+
     invalidateKpi: () =>
       sirketId &&
       qc.invalidateQueries({ queryKey: QUERY_KEYS.CARI_KPI(sirketId) }),
@@ -130,18 +147,24 @@ export function useInvalidateCari() {
 export function useFirmaEkle() {
   const { invalidateFirmaList } = useInvalidateCari();
   return useMutation({
-    mutationFn: (payload: { ad: string; notlar?: string | null }) =>
-      firmaEkle(payload),
+    mutationFn: (payload: FirmaPayload) => firmaEkle(payload),
     onSuccess: () => invalidateFirmaList(),
   });
 }
 
 export function useFirmaGuncelle() {
-  const { invalidateFirmaList } = useInvalidateCari();
+  const qc = useQueryClient();
+  const { invalidateFirmaList, invalidateFirmaDetay, invalidateBelgeList } =
+    useInvalidateCari();
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: { ad: string; notlar?: string | null } }) =>
+    mutationFn: ({ id, payload }: { id: string; payload: FirmaPayload }) =>
       firmaGuncelle(id, payload),
-    onSuccess: () => invalidateFirmaList(),
+    onSuccess: (_, { id }) => {
+      invalidateFirmaList();
+      invalidateFirmaDetay(id);
+      qc.invalidateQueries({ queryKey: ["cari", "firma"] });
+      invalidateBelgeList();
+    },
   });
 }
 
@@ -162,18 +185,20 @@ export function useFirmaSil() {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export function useBelgeEkle() {
-  const { invalidateBelgeList, invalidateKpi } = useInvalidateCari();
+  const { invalidateBelgeList, invalidateKpi, invalidateFirmaList } = useInvalidateCari();
   return useMutation({
     mutationFn: (payload: Parameters<typeof belgeEkle>[0]) => belgeEkle(payload),
     onSuccess: () => {
       invalidateBelgeList();
       invalidateKpi();
+      invalidateFirmaList();
     },
   });
 }
 
 export function useBelgeGuncelle() {
-  const { invalidateBelgeList, invalidateBelgeDetay, invalidateKpi } = useInvalidateCari();
+  const { invalidateBelgeList, invalidateBelgeDetay, invalidateKpi, invalidateFirmaList } =
+    useInvalidateCari();
   return useMutation({
     mutationFn: ({
       id,
@@ -186,6 +211,7 @@ export function useBelgeGuncelle() {
       invalidateBelgeList();
       invalidateBelgeDetay(id);
       invalidateKpi();
+      invalidateFirmaList();
     },
   });
 }
@@ -200,12 +226,13 @@ export function useBelgeNotlarGuncelle() {
 }
 
 export function useBelgeSil() {
-  const { invalidateBelgeList, invalidateKpi } = useInvalidateCari();
+  const { invalidateBelgeList, invalidateKpi, invalidateFirmaList } = useInvalidateCari();
   return useMutation({
     mutationFn: (id: string) => belgeSil(id),
     onSuccess: () => {
       invalidateBelgeList();
       invalidateKpi();
+      invalidateFirmaList();
     },
   });
 }
@@ -215,19 +242,22 @@ export function useBelgeSil() {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export function useOdemeEkle() {
-  const { invalidateBelgeDetay, invalidateBelgeList, invalidateKpi } = useInvalidateCari();
+  const { invalidateBelgeDetay, invalidateBelgeList, invalidateKpi, invalidateFirmaList } =
+    useInvalidateCari();
   return useMutation({
     mutationFn: (payload: Parameters<typeof odemeEkle>[0]) => odemeEkle(payload),
     onSuccess: (_, payload) => {
       invalidateBelgeDetay(payload.belge_id);
       invalidateBelgeList();
       invalidateKpi();
+      invalidateFirmaList();
     },
   });
 }
 
 export function useOdemeSil() {
-  const { invalidateBelgeDetay, invalidateBelgeList, invalidateKpi } = useInvalidateCari();
+  const { invalidateBelgeDetay, invalidateBelgeList, invalidateKpi, invalidateFirmaList } =
+    useInvalidateCari();
   return useMutation({
     mutationFn: ({ odemeId, belgeId }: { odemeId: string; belgeId: string }) =>
       odemeSil(odemeId, belgeId),
@@ -235,18 +265,20 @@ export function useOdemeSil() {
       invalidateBelgeDetay(belgeId);
       invalidateBelgeList();
       invalidateKpi();
+      invalidateFirmaList();
     },
   });
 }
 
 export function useTopluOdemeEkle() {
-  const { invalidateBelgeList, invalidateKpi } = useInvalidateCari();
+  const { invalidateBelgeList, invalidateKpi, invalidateFirmaList } = useInvalidateCari();
   return useMutation({
     mutationFn: (payload: Parameters<typeof topluOdemeEkle>[0]) =>
       topluOdemeEkle(payload),
     onSuccess: () => {
       invalidateBelgeList();
       invalidateKpi();
+      invalidateFirmaList();
     },
   });
 }
@@ -256,19 +288,25 @@ export function useTopluOdemeEkle() {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export function useBelgeDosyaEkle() {
-  const { invalidateBelgeDetay } = useInvalidateCari();
+  const { invalidateBelgeDetay, invalidateBelgeList } = useInvalidateCari();
   return useMutation({
     mutationFn: (payload: Parameters<typeof belgeDosyaEkle>[0]) =>
       belgeDosyaEkle(payload),
-    onSuccess: (_, payload) => invalidateBelgeDetay(payload.belge_id),
+    onSuccess: (_, payload) => {
+      invalidateBelgeDetay(payload.belge_id);
+      invalidateBelgeList();
+    },
   });
 }
 
 export function useBelgeDosyaSil() {
-  const { invalidateBelgeDetay } = useInvalidateCari();
+  const { invalidateBelgeDetay, invalidateBelgeList } = useInvalidateCari();
   return useMutation({
     mutationFn: ({ dosyaId, belgeId }: { dosyaId: string; belgeId: string }) =>
       belgeDosyaSil(dosyaId, belgeId),
-    onSuccess: (_, { belgeId }) => invalidateBelgeDetay(belgeId),
+    onSuccess: (_, { belgeId }) => {
+      invalidateBelgeDetay(belgeId);
+      invalidateBelgeList();
+    },
   });
 }

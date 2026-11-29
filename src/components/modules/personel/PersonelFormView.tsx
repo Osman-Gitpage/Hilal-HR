@@ -106,7 +106,7 @@ export function PersonelFormView({
     <div className="min-h-screen bg-[#f8fafc] dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100 py-6 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* ── Üst Header Banner ── */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="bg-card border border-border rounded-xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <button
               type="button"
@@ -118,11 +118,11 @@ export function PersonelFormView({
             </button>
 
             {isEdit ? (
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shrink-0">
+              <div className="w-11 h-11 rounded-lg bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 flex items-center justify-center font-bold text-base shrink-0 shadow-2xs">
                 {initials || <User className="w-6 h-6" />}
               </div>
             ) : (
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center shrink-0">
                 <UserPlus className="w-6 h-6" />
               </div>
             )}
@@ -136,8 +136,8 @@ export function PersonelFormView({
                   variant="outline"
                   className={
                     isEdit
-                      ? "bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300 border-violet-200 dark:border-violet-800 text-[11px]"
-                      : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[11px]"
+                      ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800 text-xs font-medium"
+                      : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs font-medium"
                   }
                 >
                   {isEdit ? "Düzenleme Modu" : "Yeni Kayıt"}
@@ -167,7 +167,7 @@ export function PersonelFormView({
               type="submit"
               size="sm"
               disabled={isPending}
-              className="h-9 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm cursor-pointer"
+              className="h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer"
             >
               {isPending ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -182,10 +182,10 @@ export function PersonelFormView({
         {/* ── Form Alanı ── */}
         <form id="personel-form" onSubmit={handleSubmit} className="space-y-6">
           {/* 1. KİŞİSEL BİLGİLER */}
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-5">
+          <div className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-5">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+                <div className="p-2 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/40">
                   <User className="w-4 h-4" />
                 </div>
                 <div>
@@ -216,7 +216,7 @@ export function PersonelFormView({
                     e.currentTarget.value = e.currentTarget.value.replace(/[^a-zA-ZçÇğĞıİöÖşŞüÜ\s'-]/g, "");
                   }}
                   disabled={isPending}
-                  className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm focus-visible:ring-indigo-500"
+                  className="rounded-xl h-10 border-input text-sm focus-visible:ring-ring"
                 />
               </div>
               <div className="space-y-1.5">
@@ -235,7 +235,7 @@ export function PersonelFormView({
                     e.currentTarget.value = e.currentTarget.value.replace(/[^a-zA-ZçÇğĞıİöÖşŞüÜ\s'-]/g, "");
                   }}
                   disabled={isPending}
-                  className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm focus-visible:ring-indigo-500"
+                  className="rounded-xl h-10 border-input text-sm focus-visible:ring-ring"
                 />
               </div>
             </div>
@@ -258,7 +258,7 @@ export function PersonelFormView({
                     }}
                     required
                     disabled={isPending}
-                    className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm pl-9 focus-visible:ring-indigo-500 font-mono tracking-wider"
+                    className="rounded-xl h-10 border-input text-sm pl-9 focus-visible:ring-ring font-mono tracking-wider"
                   />
                   <Hash className="w-4 h-4 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
                 </div>
@@ -275,7 +275,7 @@ export function PersonelFormView({
                   max={new Date().toISOString().split("T")[0]}
                   defaultValue={personel?.dogum_tarihi ?? ""}
                   disabled={isPending}
-                  className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm focus-visible:ring-indigo-500"
+                  className="rounded-xl h-10 border-input text-sm focus-visible:ring-ring"
                 />
               </div>
 
@@ -288,7 +288,7 @@ export function PersonelFormView({
                   defaultValue={personel?.cinsiyet ?? ""}
                   disabled={isPending}
                 >
-                  <SelectTrigger id="form-cinsiyet" className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm">
+                  <SelectTrigger id="form-cinsiyet" className="rounded-xl h-10 border-input text-sm">
                     <SelectValue placeholder="Seçiniz" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -304,7 +304,7 @@ export function PersonelFormView({
           </div>
 
           {/* 2. GÖREV VE İLETİŞİM BİLGİLERİ */}
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-5">
+          <div className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-5">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
@@ -332,7 +332,7 @@ export function PersonelFormView({
                   defaultValue={personel?.gorev_unvan ?? ""}
                   placeholder="Mühendis, Tekniker, vb."
                   disabled={isPending}
-                  className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm focus-visible:ring-indigo-500"
+                  className="rounded-xl h-10 border-input text-sm focus-visible:ring-ring"
                 />
               </div>
 
@@ -346,7 +346,7 @@ export function PersonelFormView({
                   defaultValue={personel?.sgk_sicil ?? ""}
                   placeholder="1234567890"
                   disabled={isPending}
-                  className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm focus-visible:ring-indigo-500 font-mono"
+                  className="rounded-xl h-10 border-input text-sm focus-visible:ring-ring font-mono"
                 />
               </div>
             </div>
@@ -363,7 +363,7 @@ export function PersonelFormView({
                     defaultValue={personel?.telefon ?? ""}
                     placeholder="0555 123 45 67"
                     disabled={isPending}
-                    className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm pl-9 focus-visible:ring-indigo-500"
+                    className="rounded-xl h-10 border-input text-sm pl-9 focus-visible:ring-ring"
                   />
                   <Phone className="w-4 h-4 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
                 </div>
@@ -381,7 +381,7 @@ export function PersonelFormView({
                     defaultValue={personel?.email ?? ""}
                     placeholder="ornek@sirket.com"
                     disabled={isPending}
-                    className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm pl-9 focus-visible:ring-indigo-500"
+                    className="rounded-xl h-10 border-input text-sm pl-9 focus-visible:ring-ring"
                   />
                   <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
                 </div>
@@ -399,7 +399,7 @@ export function PersonelFormView({
                   defaultValue={personel?.adres ?? ""}
                   placeholder="İl, İlçe, Mahalle, Cadde/Sokak No"
                   disabled={isPending}
-                  className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm pl-9 focus-visible:ring-indigo-500"
+                  className="rounded-xl h-10 border-input text-sm pl-9 focus-visible:ring-ring"
                 />
                 <MapPin className="w-4 h-4 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
               </div>
@@ -407,10 +407,10 @@ export function PersonelFormView({
           </div>
 
           {/* 3. İSTİHDAM VEYA FİNANS BİLGİLERİ */}
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-5">
+          <div className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-5">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+                <div className="p-2 rounded-lg bg-muted text-muted-foreground">
                   <DollarSign className="w-4 h-4" />
                 </div>
                 <div>
@@ -437,7 +437,7 @@ export function PersonelFormView({
                     defaultValue={aktifPeriod?.baslangic_tarihi ?? ""}
                     required={mod === "yeni"}
                     disabled={isPending}
-                    className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm focus-visible:ring-indigo-500"
+                    className="rounded-xl h-10 border-input text-sm focus-visible:ring-ring"
                   />
                 </div>
               )}
@@ -457,7 +457,7 @@ export function PersonelFormView({
                     placeholder="30000"
                     required
                     disabled={isPending}
-                    className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm pl-8 focus-visible:ring-indigo-500 font-semibold text-emerald-600 dark:text-emerald-400"
+                    className="rounded-xl h-10 border-input text-sm pl-8 focus-visible:ring-ring font-semibold text-emerald-600 dark:text-emerald-400"
                   />
                   <span className="absolute left-3 top-2.5 text-xs font-bold text-zinc-400">₺</span>
                 </div>
@@ -466,10 +466,10 @@ export function PersonelFormView({
           </div>
 
           {/* 4. BANKA BİLGİLERİ */}
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-5">
+          <div className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400">
+                <div className="p-2 rounded-lg bg-muted text-muted-foreground">
                   <CreditCard className="w-4 h-4" />
                 </div>
                 <div>
@@ -525,7 +525,7 @@ export function PersonelFormView({
                     defaultValue={personel?.banka_adi ?? ""}
                     placeholder="Ziraat Bankası, Garanti BBVA, vb."
                     disabled={isPending}
-                    className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm pl-9 focus-visible:ring-indigo-500"
+                    className="rounded-xl h-10 border-input text-sm pl-9 focus-visible:ring-ring"
                   />
                   <Building2 className="w-4 h-4 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
                 </div>
@@ -542,7 +542,7 @@ export function PersonelFormView({
                     defaultValue={personel?.iban ?? ""}
                     placeholder="TR00 0000 0000 0000 0000 0000 00"
                     disabled={isPending}
-                    className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm focus-visible:ring-indigo-500 font-mono tracking-wider"
+                    className="rounded-xl h-10 border-input text-sm focus-visible:ring-ring font-mono tracking-wider"
                   />
                 </div>
               ) : (
@@ -557,7 +557,7 @@ export function PersonelFormView({
                       defaultValue={personel?.sube_kodu ?? ""}
                       placeholder="0001"
                       disabled={isPending}
-                      className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm focus-visible:ring-indigo-500 font-mono"
+                      className="rounded-xl h-10 border-input text-sm focus-visible:ring-ring font-mono"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -570,7 +570,7 @@ export function PersonelFormView({
                       defaultValue={personel?.hesap_no ?? ""}
                       placeholder="1234567890"
                       disabled={isPending}
-                      className="rounded-xl h-10 border-zinc-200 dark:border-zinc-700 text-sm focus-visible:ring-indigo-500 font-mono"
+                      className="rounded-xl h-10 border-input text-sm focus-visible:ring-ring font-mono"
                     />
                   </div>
                 </div>
@@ -585,7 +585,7 @@ export function PersonelFormView({
               variant="outline"
               onClick={() => router.back()}
               disabled={isPending}
-              className="h-11 px-6 rounded-xl text-sm font-medium border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              className="h-11 px-6 rounded-xl text-sm font-medium border-input hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
             >
               İptal
             </Button>

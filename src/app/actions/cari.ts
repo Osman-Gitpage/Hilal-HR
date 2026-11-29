@@ -10,11 +10,16 @@ import {
   kalanHesapla,
   odemeTlKarsiligi,
   isGecikmiş,
+  hesaplaCiftDosyaDurumu,
+  odemeAsimiVarMi,
+  paraFormat,
 } from "@/lib/cari";
 import type {
   BelgeListItem,
   BelgeDetay,
+  Firma,
   FirmaListItem,
+  FirmaPayload,
   CariKpi,
   BelgePayload,
   OdemePayload,
@@ -28,7 +33,7 @@ import type {
 
 // ── Yardımcılar ───────────────────────────────────────────────────────────────
 
-import { getSirketId } from "@/lib/auth/context";
+import { getAuthContext, getSirketId } from "@/lib/auth/context";
 
 type ActionResult<T = undefined> =
   | (T extends undefined ? { basarili: true } : { basarili: true; veri: T })
@@ -45,7 +50,7 @@ export async function firmaListesiGetir(): Promise<FirmaListItem[]> {
 
   const { data: firmalar, error: firmaErr } = await supabase
     .from("firma")
-    .select("id, ad, notlar")
+    .select("id, ad, vergi_no, telefon, email, adres, notlar, created_at, updated_at")
     .eq("sirket_id", sirketId)
     .order("ad", { ascending: true });
 
@@ -81,30 +86,56 @@ export async function firmaListesiGetir(): Promise<FirmaListItem[]> {
     for (const b of firmaBelgeleri) {
       const pb = b.para_birimi as ParaBirimi;
       if (!ozet[pb]) continue;
-      const belgeTlTutar = Number(b.tutar) * Number(b.kur);
-      ozet[pb].alacak += belgeTlTutar;
+      const belgeKur = Math.max(Number(b.kur), 0.0001);
+      ozet[pb].alacak += Number(b.tutar);
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const odemeler = (b as any).odeme ?? [];
+      const odemeler: Array<{ tutar: number | string; kur: number | string }> = Array.isArray(b.odeme)
+        ? b.odeme
+        : [];
       for (const o of odemeler) {
-        ozet[pb].odenen += Number(o.tutar) * Number(o.kur);
+        ozet[pb].odenen += (Number(o.tutar) * Number(o.kur)) / belgeKur;
       }
     }
 
-    const bakiye = PB_LIST.map((pb) => ({
-      para_birimi: pb,
-      alacak: ozet[pb].alacak,
-      odenen: ozet[pb].odenen,
-      kalan: Math.max(0, ozet[pb].alacak - ozet[pb].odenen),
-    })).filter((b) => b.alacak > 0); // Sadece hareket olan PB'leri göster
+    const bakiye = PB_LIST.map((pb) => {
+      const fark = ozet[pb].alacak - ozet[pb].odenen;
+      return {
+        para_birimi: pb,
+        alacak: ozet[pb].alacak,
+        odenen: ozet[pb].odenen,
+        kalan: fark < 0.005 ? 0 : fark,
+      };
+    }).filter((b) => b.alacak > 0); // Sadece hareket olan PB'leri göster
 
     return {
       id: firma.id,
       ad: firma.ad,
+      vergi_no: firma.vergi_no,
+      telefon: firma.telefon,
+      email: firma.email,
+      adres: firma.adres,
       notlar: firma.notlar,
+      created_at: firma.created_at,
+      updated_at: firma.updated_at,
       bakiye,
     };
   });
+}
+
+/** Tek bir firmanın detay bilgilerini döndürür. */
+export async function firmaDetayGetir(firmaId: string): Promise<Firma | null> {
+  const { supabase, sirketId } = await getAuthContext();
+
+  const { data, error } = await supabase
+    .from("firma")
+    .select("id, ad, vergi_no, telefon, email, adres, notlar, created_at, updated_at")
+    .eq("id", firmaId)
+    .eq("sirket_id", sirketId)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+
+  return data;
 }
 
 import {
@@ -115,7 +146,7 @@ import {
 
 /** Yeni firma ekler. */
 export async function firmaEkle(
-  payload: { ad: string; notlar?: string | null; vkn?: string; vergi_dairesi?: string; telefon?: string; email?: string; adres?: string }
+  payload: FirmaPayload
 ): Promise<ActionResult<{ id: string }>> {
   try {
     const parsed = firmaSchema.safeParse(payload);
@@ -132,6 +163,10 @@ export async function firmaEkle(
       .insert({
         sirket_id: sirketId,
         ad: data.ad,
+        vergi_no: data.vergi_no ?? null,
+        telefon: data.telefon ?? null,
+        email: data.email ?? null,
+        adres: data.adres ?? null,
         notlar: data.notlar ?? null,
       })
       .select("id")
@@ -140,6 +175,7 @@ export async function firmaEkle(
     if (error) return { basarili: false, hata: error.message };
 
     revalidatePath("/cari/firma");
+    revalidatePath(`/cari/firma/${inserted.id}`);
     return { basarili: true, veri: { id: inserted.id } };
   } catch (e) {
     return { basarili: false, hata: String(e) };
@@ -149,7 +185,7 @@ export async function firmaEkle(
 /** Firma günceller. */
 export async function firmaGuncelle(
   id: string,
-  payload: { ad: string; notlar?: string | null; vkn?: string; vergi_dairesi?: string; telefon?: string; email?: string; adres?: string }
+  payload: FirmaPayload
 ): Promise<ActionResult> {
   try {
     const parsed = firmaSchema.safeParse(payload);
@@ -165,6 +201,10 @@ export async function firmaGuncelle(
       .from("firma")
       .update({
         ad: data.ad,
+        vergi_no: data.vergi_no ?? null,
+        telefon: data.telefon ?? null,
+        email: data.email ?? null,
+        adres: data.adres ?? null,
         notlar: data.notlar ?? null,
       })
       .eq("id", id)
@@ -173,6 +213,8 @@ export async function firmaGuncelle(
     if (error) return { basarili: false, hata: error.message };
 
     revalidatePath("/cari/firma");
+    revalidatePath(`/cari/firma/${id}`);
+    revalidatePath("/cari");
     return { basarili: true };
   } catch (e) {
     return { basarili: false, hata: String(e) };
@@ -219,7 +261,8 @@ export async function belgeListesiGetir(
       id, tur, belge_no, tarih, aciklama, gemi_adi, tutar, para_birimi, kur, notlar,
       firma_id, created_at, updated_at,
       firma ( id, ad ),
-      odeme ( id, tarih, tutar, para_birimi, kur, yontem, aciklama )
+      odeme ( id, tarih, tutar, para_birimi, kur, yontem, aciklama ),
+      belge_dosya ( id, kategori, cift_no )
     `)
     .eq("sirket_id", sirketId)
     .order("tarih", { ascending: false });
@@ -232,6 +275,9 @@ export async function belgeListesiGetir(
   }
 
   if (filtre?.tur) query = query.eq("tur", filtre.tur);
+  if (filtre?.para_birimleri && filtre.para_birimleri.length > 0) {
+    query = query.in("para_birimi", filtre.para_birimleri);
+  }
   if (filtre?.firma_id === "__yok") {
     query = query.is("firma_id", null);
   } else if (filtre?.firma_id) {
@@ -243,7 +289,16 @@ export async function belgeListesiGetir(
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let sonuc: BelgeListItem[] = (data ?? []).map((b: any) => {
-    const odemeler: Odeme[] = (b.odeme ?? []).map((o: any) => ({
+    const odemeler: Odeme[] = (b.odeme ?? []).map(
+      (o: {
+        id?: string;
+        tarih?: string;
+        tutar: number | string;
+        para_birimi?: string;
+        kur?: number | string;
+        yontem?: string;
+        aciklama?: string | null;
+      }) => ({
       id: o.id ?? "",
       sirket_id: sirketId,
       belge_id: b.id,
@@ -263,6 +318,7 @@ export async function belgeListesiGetir(
     const belgeTlTutar = Number(b.tutar) * Number(b.kur);
     const kalan = kalanHesapla(belgeTlTutar, odenenTl);
     const durum = calcOdemeDurumu(belgeTlTutar, odenenTl);
+    const ciftAnaliz = hesaplaCiftDosyaDurumu(b.belge_dosya ?? []);
 
     return {
       id: b.id,
@@ -284,6 +340,8 @@ export async function belgeListesiGetir(
       kalan,
       odeme_durumu: durum,
       gecikmiş: isGecikmiş(b.tarih, durum),
+      cift_dosya_durumu: ciftAnaliz.durum,
+      eksik_cift_detay: ciftAnaliz.ozet,
       odemeler,
     };
   });
@@ -318,6 +376,13 @@ export async function belgeListesiGetir(
         (b.gemi_adi ?? "").toLowerCase().includes(q)
     );
   }
+  if (filtre?.dosya_durumu) {
+    if (filtre.dosya_durumu === "eksik") {
+      sonuc = sonuc.filter((b) => b.cift_dosya_durumu !== "tam");
+    } else {
+      sonuc = sonuc.filter((b) => b.cift_dosya_durumu === filtre.dosya_durumu);
+    }
+  }
 
   return sonuc;
 }
@@ -332,7 +397,7 @@ export async function belgeDetayGetir(belgeId: string): Promise<BelgeDetay> {
     .select(`
       id, tur, belge_no, tarih, aciklama, gemi_adi, tutar, para_birimi, kur, notlar,
       firma_id, created_at, updated_at,
-      firma ( id, ad, notlar ),
+      firma ( id, ad, vergi_no, telefon, email, adres, notlar ),
       odeme ( id, belge_id, sirket_id, tarih, tutar, para_birimi, kur, yontem, aciklama, created_at ),
       belge_dosya ( id, belge_id, sirket_id, dosya_url, dosya_adi, dosya_tipi, boyut_byte, kategori, cift_no, created_at )
     `)
@@ -351,6 +416,9 @@ export async function belgeDetayGetir(belgeId: string): Promise<BelgeDetay> {
   const belgeTlTutar = Number(b.tutar) * Number(b.kur);
   const kalan = kalanHesapla(belgeTlTutar, odenenTl);
   const durum = calcOdemeDurumu(belgeTlTutar, odenenTl);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const dosyalar = (b as any).belge_dosya ?? [];
+  const ciftAnaliz = hesaplaCiftDosyaDurumu(dosyalar);
 
   return {
     id: b.id,
@@ -373,10 +441,11 @@ export async function belgeDetayGetir(belgeId: string): Promise<BelgeDetay> {
     kalan,
     odeme_durumu: durum,
     gecikmiş: isGecikmiş(b.tarih, durum),
+    cift_dosya_durumu: ciftAnaliz.durum,
+    eksik_cift_detay: ciftAnaliz.ozet,
     firma_ad: (b as any).firma?.ad ?? null, // eslint-disable-line @typescript-eslint/no-explicit-any
     odemeler,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    dosyalar: (b as any).belge_dosya ?? [],
+    dosyalar,
   };
 }
 
@@ -530,6 +599,32 @@ export async function odemeEkle(
     const supabase = await createClient();
     const data = parsed.data;
 
+    // Kalan borç kontrolü (%100'den fazla ödemeyi engelle)
+    const { data: belge, error: belgeErr } = await supabase
+      .from("belge")
+      .select("tutar, kur, odeme(tutar, kur)")
+      .eq("id", data.belge_id)
+      .eq("sirket_id", sirketId)
+      .single();
+
+    if (belgeErr || !belge) {
+      return { basarili: false, hata: "İlgili belge bulunamadı." };
+    }
+
+    const mevcutOdenenTl = ((belge.odeme ?? []) as Array<{ tutar: number; kur: number }>).reduce(
+      (sum, o) => sum + Number(o.tutar) * Number(o.kur),
+      0
+    );
+    const kalanTl = kalanHesapla(Number(belge.tutar) * Number(belge.kur), mevcutOdenenTl);
+    const eklenecekTl = data.tutar * data.kur;
+
+    if (odemeAsimiVarMi(kalanTl, eklenecekTl)) {
+      return {
+        basarili: false,
+        hata: `Ödeme tutarı kalan borcu (${paraFormat(kalanTl, "TRY")}) aşamaz.`,
+      };
+    }
+
     const { data: inserted, error } = await supabase
       .from("odeme")
       .insert({
@@ -590,6 +685,36 @@ export async function topluOdemeEkle(
   try {
     const sirketId = await getSirketId();
     const supabase = await createClient();
+
+    // Toplu ödemede her belge için kalan borç kontrolü (%100'den fazla ödemeyi engelle)
+    const belgeIds = [...new Set(payload.kalemler.map((k) => k.belge_id))];
+    const { data: belgeler, error: belgelerErr } = await supabase
+      .from("belge")
+      .select("id, belge_no, tutar, kur, odeme(tutar, kur)")
+      .eq("sirket_id", sirketId)
+      .in("id", belgeIds);
+
+    if (belgelerErr || !belgeler) {
+      return { basarili: false, hata: "Belgeler doğrulanamadı." };
+    }
+
+    const belgeMap = new Map(belgeler.map((b) => [b.id, b]));
+    for (const kalem of payload.kalemler) {
+      const b = belgeMap.get(kalem.belge_id);
+      if (!b) return { basarili: false, hata: "Seçili belgelerden biri bulunamadı." };
+      const mevcutOdenenTl = ((b.odeme ?? []) as Array<{ tutar: number; kur: number }>).reduce(
+        (sum, o) => sum + Number(o.tutar) * Number(o.kur),
+        0
+      );
+      const kalanTl = kalanHesapla(Number(b.tutar) * Number(b.kur), mevcutOdenenTl);
+      const eklenecekTl = kalem.tutar * payload.kur;
+      if (odemeAsimiVarMi(kalanTl, eklenecekTl)) {
+        return {
+          basarili: false,
+          hata: `${b.belge_no} için ödeme tutarı kalan borcu (${paraFormat(kalanTl, "TRY")}) aşamaz.`,
+        };
+      }
+    }
 
     const rows = payload.kalemler.map((k) => ({
       sirket_id: sirketId,

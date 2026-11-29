@@ -112,13 +112,13 @@ const DURUM_STILLERI: Record<
     dotColor: "bg-emerald-500",
   },
   RT: {
-    bg: "bg-purple-50 dark:bg-purple-950/40",
-    text: "text-purple-700 dark:text-purple-300",
-    border: "border-purple-200 dark:border-purple-800",
-    badgeBg: "bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-200",
+    bg: "bg-sky-50 dark:bg-sky-950/40",
+    text: "text-sky-700 dark:text-sky-300",
+    border: "border-sky-200 dark:border-sky-800",
+    badgeBg: "bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200",
     label: "Resmi Tatil",
     icon: "🎉",
-    dotColor: "bg-purple-500",
+    dotColor: "bg-sky-500",
   },
   PM: {
     bg: "bg-pink-50 dark:bg-pink-950/40",
@@ -421,25 +421,25 @@ export function PersonelPuantajTab({
           {/* ── 1. KPI Kartları (Yıllık veya Aylık moda göre) ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {/* Kart 1: Yıllık İzin (Yİ) */}
-            <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/40 flex flex-col justify-between shadow-xs">
+            <div className="p-4 rounded-xl bg-card border border-border flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <div>
-                  <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
-                    <CalendarCheck className="w-4 h-4 text-blue-600" />
+                  <span className="text-xs font-semibold text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
+                    <CalendarCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     Yıllık İzin (Yİ)
                   </span>
-                  <h3 className="text-2xl font-bold text-blue-950 dark:text-blue-100 mt-1">
+                  <h3 className="text-2xl font-semibold text-foreground mt-1 tabular-nums font-mono">
                     {gorunumModu === "aylik" ? seciliAyOzet.yillikIzin : yillikYI}{" "}
                     <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
                       Gün {gorunumModu === "aylik" ? "Bu Ay" : "Kullanıldı"}
                     </span>
                   </h3>
                 </div>
-                <div className="w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center text-blue-600 dark:text-blue-300 shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/40 flex items-center justify-center shrink-0">
                   <CalendarCheck className="w-4.5 h-4.5" />
                 </div>
               </div>
-              <div className="mt-3 pt-2 border-t border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between text-[11px] font-medium text-blue-800 dark:text-blue-300">
+              <div className="mt-3 pt-2 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
                 <span>Yıllık Hak: {yillikIzinHakki} Gün</span>
                 <span className="font-bold text-blue-600 dark:text-blue-400">
                   Kalan: {yillikYIKalan} Gün
@@ -448,73 +448,73 @@ export function PersonelPuantajTab({
             </div>
 
             {/* Kart 2: Ücretsiz İzin (Üİ) */}
-            <div className="p-4 rounded-xl bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200/80 dark:border-orange-900/40 flex flex-col justify-between shadow-xs">
+            <div className="p-4 rounded-xl bg-card border border-border flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <div>
-                  <span className="text-[11px] font-semibold text-orange-700 dark:text-orange-300 flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-orange-600" />
+                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     Ücretsiz İzin (Üİ)
                   </span>
-                  <h3 className="text-2xl font-bold text-orange-950 dark:text-orange-100 mt-1">
+                  <h3 className="text-2xl font-semibold text-foreground mt-1 tabular-nums font-mono">
                     {gorunumModu === "aylik" ? seciliAyOzet.ucretsizIzin : yillikUI}{" "}
                     <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
                       Gün {gorunumModu === "aylik" ? "Bu Ay" : "Toplam"}
                     </span>
                   </h3>
                 </div>
-                <div className="w-9 h-9 rounded-lg bg-orange-100 dark:bg-orange-900/50 flex items-center justify-center text-orange-600 dark:text-orange-300 shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40 flex items-center justify-center shrink-0">
                   <AlertCircle className="w-4.5 h-4.5" />
                 </div>
               </div>
-              <div className="mt-3 pt-2 border-t border-orange-200/60 dark:border-orange-900/40 text-[11px] text-orange-700 dark:text-orange-400 font-medium">
+              <div className="mt-3 pt-2 border-t border-border text-xs text-muted-foreground">
                 Maaştan kesinti yapılan günler
               </div>
             </div>
 
             {/* Kart 3: Çalışma Olmayan Günler (ÇY) */}
-            <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700 flex flex-col justify-between shadow-xs">
+            <div className="p-4 rounded-xl bg-card border border-border flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <div>
-                  <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                     <FileX className="w-4 h-4 text-zinc-500" />
                     Çalışma Olmayan (ÇY)
                   </span>
-                  <h3 className="text-2xl font-bold text-zinc-900 dark:text-white mt-1">
+                  <h3 className="text-2xl font-semibold text-foreground mt-1 tabular-nums font-mono">
                     {gorunumModu === "aylik" ? seciliAyOzet.calismaYok : yillikCY}{" "}
                     <span className="text-xs font-semibold text-zinc-500">
                       Gün {gorunumModu === "aylik" ? "Bu Ay" : "Toplam"}
                     </span>
                   </h3>
                 </div>
-                <div className="w-9 h-9 rounded-lg bg-zinc-200 dark:bg-zinc-700 flex items-center justify-center text-zinc-700 dark:text-zinc-300 shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center text-muted-foreground shrink-0">
                   <FileX className="w-4.5 h-4.5" />
                 </div>
               </div>
-              <div className="mt-3 pt-2 border-t border-zinc-200 dark:border-zinc-700 text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">
+              <div className="mt-3 pt-2 border-t border-border text-xs text-muted-foreground">
                 Çalışma yapılmayan / tatil günleri
               </div>
             </div>
 
             {/* Kart 4: Normal Çalışma & Mesai */}
-            <div className="p-4 rounded-xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-900/40 flex flex-col justify-between shadow-xs">
+            <div className="p-4 rounded-xl bg-card border border-border flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <div>
-                  <span className="text-[11px] font-semibold text-[#7c3aed] dark:text-purple-300 flex items-center gap-1.5">
-                    <Briefcase className="w-4 h-4 text-[#7c3aed]" />
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                    <Briefcase className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     Normal Çalışma
                   </span>
-                  <h3 className="text-2xl font-bold text-purple-950 dark:text-purple-100 mt-1">
+                  <h3 className="text-2xl font-semibold text-foreground mt-1 tabular-nums font-mono">
                     {gorunumModu === "aylik" ? seciliAyOzet.calisilanGun : yillikStats.toplamCalisilanGun}{" "}
-                    <span className="text-xs font-semibold text-[#7c3aed]">
+                    <span className="text-xs font-normal text-muted-foreground">
                       Gün {gorunumModu === "aylik" ? "Bu Ay" : "Yıl Toplamı"}
                     </span>
                   </h3>
                 </div>
-                <div className="w-9 h-9 rounded-lg bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center text-[#7c3aed] dark:text-purple-300 shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center shrink-0">
                   <TrendingUp className="w-4.5 h-4.5" />
                 </div>
               </div>
-              <div className="mt-3 pt-2 border-t border-purple-200/60 dark:border-purple-900/40 flex items-center justify-between text-[11px] font-semibold text-purple-800 dark:text-purple-300">
+              <div className="mt-3 pt-2 border-t border-border flex items-center justify-between text-xs text-muted-foreground font-mono tabular-nums">
                 <span>
                   {gorunumModu === "aylik" ? seciliAyOzet.calismaSaati : yillikStats.toplamCalismaSaati}s Normal
                 </span>

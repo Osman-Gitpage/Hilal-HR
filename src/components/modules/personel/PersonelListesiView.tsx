@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Users, TrendingUp, Archive, Plus, UserPlus, Search, MoreHorizontal, Eye, Pencil, LogOut, Loader2, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { Users, TrendingUp, Archive, Plus, UserPlus, Search, MoreHorizontal, Eye, Pencil, LogOut, Loader2, ArrowUp, ArrowDown, ArrowUpDown, CheckSquare, Square } from "lucide-react";
 import { nextSort, compareValues, type SortState } from "@/lib/utils/sort";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,30 +28,33 @@ import { useSirketStore } from "@/stores/sirketStore";
 import { personelCikisYap } from "@/app/actions/personel";
 import { QUERY_KEYS } from "@/lib/constants";
 import { formatTarih, formatPara, formatAdSoyad } from "@/lib/utils/index";
+import { cn } from "@/lib/utils";
 import { HizliPersonelEkleDialog } from "./HizliPersonelEkleDialog";
 import { ExcelSutunSeciciModal } from "@/components/ui/ExcelSutunSeciciModal";
 import { personelListesiExport, PERSONEL_TUM_SUTUNLAR, PERSONEL_SUTUN_SETLERI } from "@/lib/excel/personelExport";
 import { PdfOnizleButton } from "@/components/ui/PdfOnizleButton";
 import { personelPdfOnizle } from "@/lib/pdf/personelPdf";
+import { TableFloatingBar } from "@/components/ui/TableFloatingBar";
+import { useTableSelection } from "@/hooks/useTableSelection";
 
 // ─────────────────────────────────────────────
 // KPI Kartları
 // ─────────────────────────────────────────────
 function KpiKart({
-  baslik, deger, ikon: Ikon, renk, yukleniyor,
+  baslik, deger, ikon: Ikon, yukleniyor,
 }: {
-  baslik: string; deger: number; ikon: React.ElementType; renk: string; yukleniyor: boolean;
+  baslik: string; deger: number; ikon: React.ElementType; yukleniyor: boolean;
 }) {
   return (
-    <Card>
+    <Card className="rounded-xl border border-border">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{baslik}</CardTitle>
-        <div className={`rounded-lg p-2 ${renk}`}>
-          <Ikon className="h-4 w-4 text-white" />
+        <div className="rounded-lg p-2 bg-muted text-muted-foreground">
+          <Ikon className="h-4 w-4" />
         </div>
       </CardHeader>
       <CardContent>
-        {yukleniyor ? <Skeleton className="h-8 w-16" /> : <p className="text-3xl font-bold">{deger}</p>}
+        {yukleniyor ? <Skeleton className="h-8 w-16" /> : <p className="text-2xl font-semibold tabular-nums font-mono text-foreground">{deger}</p>}
       </CardContent>
     </Card>
   );
@@ -175,6 +178,7 @@ export function PersonelListesiView() {
   const [cikisPersonel, setCikisPersonel] = useState<PersonelListeItem | null>(null);
   const [sort, setSort] = useState<SortState<PersonelSortField>>({ field: "adSoyad", dir: "asc" });
   const [excelModalAcik, setExcelModalAcik] = useState(false);
+  const { seciliIds, toggleOne, toggleTum, temizle, tumSeciliMi, belirsizMi, seciliCount } = useTableSelection();
 
   const { data: liste = [], isLoading, isError } = usePersonelList();
   const kpi = usePersonelKpi(liste);
@@ -230,7 +234,7 @@ export function PersonelListesiView() {
             size="sm"
             onClick={() => setExcelModalAcik(true)}
             disabled={isLoading}
-            className="gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-700"
+            className="gap-1.5"
           >
             Excel&#39;e Aktar
           </Button>
@@ -246,9 +250,9 @@ export function PersonelListesiView() {
 
       {/* KPI */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <KpiKart baslik="Aktif Personel" deger={kpi.toplamAktif} ikon={Users} renk="bg-blue-600" yukleniyor={isLoading} />
-        <KpiKart baslik="Yeni Bu Ay" deger={kpi.yeniBuAy} ikon={TrendingUp} renk="bg-emerald-600" yukleniyor={isLoading} />
-        <KpiKart baslik="Arşiv" deger={kpi.toplamArsiv} ikon={Archive} renk="bg-slate-500" yukleniyor={isLoading} />
+        <KpiKart baslik="Aktif Personel" deger={kpi.toplamAktif} ikon={Users} yukleniyor={isLoading} />
+        <KpiKart baslik="Yeni Bu Ay" deger={kpi.yeniBuAy} ikon={TrendingUp} yukleniyor={isLoading} />
+        <KpiKart baslik="Arşiv" deger={kpi.toplamArsiv} ikon={Archive} yukleniyor={isLoading} />
       </div>
 
       {/* Tablo */}
@@ -284,6 +288,7 @@ export function PersonelListesiView() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10"><button onClick={() => toggleTum(filtrelenmis.map(p => p.id))} className="text-muted-foreground hover:text-primary transition-colors" aria-label="Tümünü seç">{tumSeciliMi(filtrelenmis.map(p => p.id)) ? (<CheckSquare className="h-3.5 w-3.5 text-primary" />) : (<Square className="h-3.5 w-3.5 opacity-40" />)}</button></TableHead>
                 <TableHead>
                   <button onClick={() => handleSort("adSoyad")} className="flex items-center hover:text-foreground transition-colors">
                     Ad Soyad<SortIcon field="adSoyad" sort={sort} />
@@ -301,8 +306,8 @@ export function PersonelListesiView() {
                         İşe Giriş<SortIcon field="iseGiris" sort={sort} />
                       </button>
                     </TableHead>
-                    <TableHead>
-                      <button onClick={() => handleSort("maasNet")} className="flex items-center hover:text-foreground transition-colors">
+                    <TableHead className="text-right">
+                      <button onClick={() => handleSort("maasNet")} className="flex items-center ml-auto hover:text-foreground transition-colors font-medium">
                         Maaş Net<SortIcon field="maasNet" sort={sort} />
                       </button>
                     </TableHead>
@@ -318,6 +323,7 @@ export function PersonelListesiView() {
               {isLoading
                 ? Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
+                      <TableCell className="w-10"><Skeleton className="h-4 w-4" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-20" /></TableCell>
@@ -334,7 +340,7 @@ export function PersonelListesiView() {
                 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={personelTab === "aktif" ? 6 : 4}
+                      colSpan={personelTab === "aktif" ? 7 : 5}
                       className="text-center py-12 text-muted-foreground"
                     >
                       {personelArama
@@ -348,17 +354,22 @@ export function PersonelListesiView() {
                 : filtrelenmis.map((p) => (
                   <TableRow
                     key={p.id}
-                    className="cursor-pointer hover:bg-muted/50"
+                    className={`group cursor-pointer transition-colors ${seciliIds.has(p.id) ? "bg-primary/5 hover:bg-primary/10" : "hover:bg-muted/50"}`}
                     onClick={() => router.push(`/personel/${p.id}`)}
                   >
+                    <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
+                      <button onClick={() => toggleOne(p.id)} className="text-muted-foreground hover:text-primary transition-colors">
+                        {seciliIds.has(p.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 opacity-20 group-hover:opacity-50" />}
+                      </button>
+                    </TableCell>
                     <TableCell className="font-medium">{formatAdSoyad(p.ad, p.soyad)}</TableCell>
                     <TableCell className="text-muted-foreground">{p.gorev_unvan ?? "-"}</TableCell>
                     {personelTab === "aktif" ? (
                       <>
                         <TableCell>{formatTarih(iseGirisTarihi(p))}</TableCell>
-                        <TableCell>{aktifMaas(p) !== null ? formatPara(aktifMaas(p)!) : "-"}</TableCell>
+                        <TableCell className="text-right tabular-nums font-mono text-xs font-medium">{aktifMaas(p) !== null ? formatPara(aktifMaas(p)!) : "-"}</TableCell>
                         <TableCell>
-                          <Badge variant="outline" className="border-emerald-500 text-emerald-600">Aktif</Badge>
+                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs font-medium">Aktif</Badge>
                         </TableCell>
                       </>
                     ) : (
@@ -417,6 +428,12 @@ export function PersonelListesiView() {
         tumSutunlar={PERSONEL_TUM_SUTUNLAR}
         sutunSetleri={PERSONEL_SUTUN_SETLERI}
         onExport={(sutunlar) => personelListesiExport(liste, { sutunlar })}
+      />
+
+      <TableFloatingBar
+        seciliCount={seciliCount}
+        onTemizle={temizle}
+        goster={{ pdf: true, xlsx: true, docx: false }}
       />
     </div>
   );

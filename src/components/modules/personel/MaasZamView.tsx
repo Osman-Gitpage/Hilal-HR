@@ -14,11 +14,13 @@ import {
   Calendar,
   Users,
   Loader2,
-  Sparkles,
+  SlidersHorizontal,
   RefreshCw,
   CheckCircle2,
   AlertCircle,
   Plus,
+  CheckSquare,
+  Square,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TableFloatingBar } from "@/components/ui/TableFloatingBar";
 import {
   Select,
   SelectContent,
@@ -64,6 +67,7 @@ import {
 } from "@/hooks/usePersonelList";
 import { maasZammiYap, topluMaasZammiYap } from "@/app/actions/personel";
 import { formatPara, formatAdSoyad } from "@/lib/utils/index";
+import { useTableSelection } from "@/hooks/useTableSelection";
 
 export function MaasZamView() {
   const router = useRouter();
@@ -93,7 +97,7 @@ export function MaasZamView() {
   const [zamOranlari, setZamOranlari] = useState<Record<string, number>>({});
 
   // Seçili personel ID'leri
-  const [seciliIds, setSeciliIds] = useState<string[]>([]);
+  const { seciliIds, toggleOne, toggleTum, temizle, tumSeciliMi, belirsizMi, seciliCount } = useTableSelection();
 
   // Filtrelenmiş liste
   const filtrelenmisList = useMemo(() => {
@@ -203,7 +207,7 @@ export function MaasZamView() {
   function handleReset() {
     setYeniMaaslar({});
     setZamOranlari({});
-    setSeciliIds([]);
+    temizle();
     toast.info("Zam değişiklikleri sıfırlandı.");
   }
 
@@ -277,14 +281,6 @@ export function MaasZamView() {
     });
   }
 
-  // Hepsini seç / kaldır
-  function toggleTumunuSec() {
-    if (seciliIds.length === filtrelenmisList.length) {
-      setSeciliIds([]);
-    } else {
-      setSeciliIds(filtrelenmisList.map((p) => p.id));
-    }
-  }
 
   if (isLoading) {
     return (
@@ -314,15 +310,15 @@ export function MaasZamView() {
             >
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-600 flex items-center justify-center text-white font-bold text-base sm:text-lg shadow-sm shrink-0">
-              <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-zinc-900 dark:bg-zinc-100 flex items-center justify-center text-white dark:text-zinc-900 font-bold shrink-0">
+              <TrendingUp className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1 sm:flex-initial">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-white tracking-tight">
+                <h1 className="text-lg sm:text-xl font-semibold text-zinc-900 dark:text-white tracking-tight">
                   Maaş Zam Yönetimi
                 </h1>
-                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[10px] sm:text-[11px]">
+                <Badge variant="outline" className="border-border text-muted-foreground text-xs">
                   Aktif: {aktifPersoneller.length}
                 </Badge>
               </div>
@@ -364,56 +360,56 @@ export function MaasZamView() {
 
         {/* ── KPI Özet Kartları ── */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Card className="rounded-2xl border-zinc-200/80 dark:border-zinc-800 shadow-sm">
-            <CardContent className="p-5 flex items-center justify-between">
+          <Card className="rounded-xl border border-border">
+            <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs font-medium text-muted-foreground">
                   Mevcut Toplam Aylık Maaş
                 </p>
-                <p className="text-2xl font-bold text-zinc-900 dark:text-white mt-1">
+                <p className="text-2xl font-semibold text-foreground mt-1 tabular-nums font-mono">
                   {formatPara(mevcutToplam)}
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+              <div className="p-2.5 rounded-lg bg-muted text-muted-foreground">
                 <DollarSign className="w-5 h-5" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl border-zinc-200/80 dark:border-zinc-800 shadow-sm">
-            <CardContent className="p-5 flex items-center justify-between">
+          <Card className="rounded-xl border border-border">
+            <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs font-medium text-muted-foreground">
                   Yeni Toplam Aylık Maaş
                 </p>
-                <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">
+                <p className="text-2xl font-semibold text-foreground mt-1 tabular-nums font-mono">
                   {formatPara(yeniToplam)}
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+              <div className="p-2.5 rounded-lg bg-muted text-muted-foreground">
                 <Calculator className="w-5 h-5" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl border-zinc-200/80 dark:border-zinc-800 shadow-sm bg-gradient-to-br from-emerald-500/5 to-teal-500/5 border-emerald-500/20">
-            <CardContent className="p-5 flex items-center justify-between">
+          <Card className="rounded-xl border border-border">
+            <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                <p className="text-xs font-medium text-muted-foreground">
                   Toplam Aylık Ek Bütçe Yükü (Zam)
                 </p>
                 <div className="flex items-baseline gap-2 mt-1">
-                  <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                  <p className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums font-mono">
                     +{formatPara(toplamFark)}
                   </p>
                   {mevcutToplam > 0 && (
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums font-mono">
                       (%{((toplamFark / mevcutToplam) * 100).toFixed(1)})
                     </span>
                   )}
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-emerald-500 text-white shadow-sm">
+              <div className="p-2.5 rounded-lg bg-muted text-muted-foreground">
                 <TrendingUp className="w-5 h-5" />
               </div>
             </CardContent>
@@ -421,11 +417,11 @@ export function MaasZamView() {
         </div>
 
         {/* ── Toplu Zam Kontrol Paneli ── */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border-b border-zinc-100 dark:border-zinc-800 pb-4">
+        <div className="bg-card border border-border rounded-xl p-4 space-y-4">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border-b border-border pb-4">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-amber-500" />
-              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
+              <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold text-foreground">
                 Hızlı Toplu Zam Araçları
               </h2>
             </div>
@@ -526,6 +522,11 @@ export function MaasZamView() {
             <Table className="min-w-[700px]">
               <TableHeader className="bg-zinc-50/70 dark:bg-zinc-800/40">
                 <TableRow>
+                  <TableHead className="w-10">
+                    <button onClick={() => toggleTum(filtrelenmisList.map((p) => p.id))} className="text-muted-foreground hover:text-primary transition-colors">
+                      {tumSeciliMi(filtrelenmisList.map((p) => p.id)) ? <CheckSquare className="h-3.5 w-3.5 text-primary" /> : <Square className="h-3.5 w-3.5 opacity-40" />}
+                    </button>
+                  </TableHead>
                   <TableHead className="w-12 text-center">#</TableHead>
                   <TableHead className="font-semibold text-xs">Personel</TableHead>
                   <TableHead className="font-semibold text-xs text-right">Eski Maaş (Mevcut Net)</TableHead>
@@ -553,12 +554,9 @@ export function MaasZamView() {
                     return (
                       <TableRow
                         key={p.id}
-                        className={
-                          degisti
-                            ? "bg-emerald-500/5 hover:bg-emerald-500/10 transition-colors"
-                            : "hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"
-                        }
+                        className={`group ${degisti ? "bg-emerald-500/5 hover:bg-emerald-500/10" : seciliIds.has(p.id) ? "bg-primary/5" : "hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"} transition-colors`}
                       >
+                        <TableCell className="w-10" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleOne(p.id)} className="text-muted-foreground hover:text-primary transition-colors">{seciliIds.has(p.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 opacity-20 group-hover:opacity-50" />}</button></TableCell>
                         <TableCell className="text-center text-xs text-zinc-400 font-mono">
                           {idx + 1}
                         </TableCell>
@@ -651,6 +649,12 @@ export function MaasZamView() {
           </div>
         </div>
       </div>
+
+      <TableFloatingBar
+        seciliCount={seciliCount}
+        onTemizle={temizle}
+        goster={{ pdf: true, xlsx: true, docx: false }}
+      />
     </div>
   );
 }

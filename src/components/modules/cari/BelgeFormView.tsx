@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowLeft, Save, Loader2, Plus, Building2,
@@ -11,7 +11,6 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -93,6 +92,7 @@ function FormAlani({
 
 export function BelgeFormView({ belgeId }: BelgeFormViewProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const duzenleme = !!belgeId;
 
   const { data: mevcutBelge, isLoading: belgeYukleniyor } = useBelgeDetay(
@@ -105,38 +105,68 @@ export function BelgeFormView({ belgeId }: BelgeFormViewProps) {
 
   const isPending = ekleniyor || guncelleniyor;
 
-  // ── Form State
-  const [tur, setTur] = React.useState<BelgeTur>("fatura");
-  const [belgeNo, setBelgeNo] = React.useState("");
-  const [tarih, setTarih] = React.useState(bugunYYYYMMDD());
-  const [aciklama, setAciklama] = React.useState("");
-  const [tutar, setTutar] = React.useState("");
-  const [paraBirimi, setParaBirimi] = React.useState<ParaBirimi>("TRY");
-  const [kur, setKur] = React.useState("1");
-  const [firmaId, setFirmaId] = React.useState<string>("yok");
-  const [gemiAdi, setGemiAdi] = React.useState("");
-  const [notlar, setNotlar] = React.useState("");
+  // ── Form State (önbellekteki mevcutBelge varsa doğrudan ilk değer olarak doldur)
+  const [tur, setTur] = React.useState<BelgeTur>(
+    () => (duzenleme && mevcutBelge ? (mevcutBelge.tur as BelgeTur) : "fatura")
+  );
+  const [belgeNo, setBelgeNo] = React.useState(
+    () => (duzenleme && mevcutBelge ? mevcutBelge.belge_no : "")
+  );
+  const [tarih, setTarih] = React.useState(
+    () => (duzenleme && mevcutBelge ? mevcutBelge.tarih : bugunYYYYMMDD())
+  );
+  const [aciklama, setAciklama] = React.useState(
+    () => (duzenleme && mevcutBelge ? mevcutBelge.aciklama : "")
+  );
+  const [tutar, setTutar] = React.useState(
+    () => (duzenleme && mevcutBelge ? mevcutBelge.tutar.toString() : "")
+  );
+  const [paraBirimi, setParaBirimi] = React.useState<ParaBirimi>(
+    () => (duzenleme && mevcutBelge ? mevcutBelge.para_birimi : "TRY")
+  );
+  const [kur, setKur] = React.useState(
+    () => (duzenleme && mevcutBelge ? mevcutBelge.kur.toString() : "1")
+  );
+  const [firmaId, setFirmaId] = React.useState<string>(() => {
+    if (duzenleme && mevcutBelge) return mevcutBelge.firma_id ?? "yok";
+    if (!belgeId) {
+      // Yeni belge: ?firmaId=... ile geldiyse o firmayı önceden seç
+      const qFirmaId = searchParams.get("firmaId");
+      if (qFirmaId) return qFirmaId;
+    }
+    return "yok";
+  });
+  const [gemiAdi, setGemiAdi] = React.useState(
+    () => (duzenleme && mevcutBelge ? (mevcutBelge.gemi_adi ?? "") : "")
+  );
+  const [notlar, setNotlar] = React.useState(
+    () => (duzenleme && mevcutBelge ? (mevcutBelge.notlar ?? "") : "")
+  );
 
   // Hesaplama
   const tutarNum = parseFloat(tutar.replace(",", ".")) || 0;
   const kurNum = parseFloat(kur.replace(",", ".")) || 1;
   const tlKarsiligi = tutarNum * kurNum;
 
-  // Düzenleme: mevcut veriyi forma doldur
-  React.useEffect(() => {
-    if (duzenleme && mevcutBelge) {
-      setTur(mevcutBelge.tur as BelgeTur);
-      setBelgeNo(mevcutBelge.belge_no);
-      setTarih(mevcutBelge.tarih);
-      setAciklama(mevcutBelge.aciklama);
-      setTutar(mevcutBelge.tutar.toString());
-      setParaBirimi(mevcutBelge.para_birimi);
-      setKur(mevcutBelge.kur.toString());
-      setFirmaId(mevcutBelge.firma_id ?? "yok");
-      setGemiAdi(mevcutBelge.gemi_adi ?? "");
-      setNotlar(mevcutBelge.notlar ?? "");
-    }
-  }, [duzenleme, mevcutBelge]);
+  // Düzenleme: veri sonradan yüklendiğinde veya başka bir belgeye geçildiğinde formu senkronize et
+  const [senkronAnahtari, setSenkronAnahtari] = React.useState<string | null>(() =>
+    duzenleme && mevcutBelge ? `${mevcutBelge.id}:${mevcutBelge.updated_at}` : null
+  );
+  const guncelAnahtar =
+    duzenleme && mevcutBelge ? `${mevcutBelge.id}:${mevcutBelge.updated_at}` : null;
+  if (duzenleme && mevcutBelge && guncelAnahtar !== senkronAnahtari) {
+    setSenkronAnahtari(guncelAnahtar);
+    setTur(mevcutBelge.tur as BelgeTur);
+    setBelgeNo(mevcutBelge.belge_no);
+    setTarih(mevcutBelge.tarih);
+    setAciklama(mevcutBelge.aciklama);
+    setTutar(mevcutBelge.tutar.toString());
+    setParaBirimi(mevcutBelge.para_birimi);
+    setKur(mevcutBelge.kur.toString());
+    setFirmaId(mevcutBelge.firma_id ?? "yok");
+    setGemiAdi(mevcutBelge.gemi_adi ?? "");
+    setNotlar(mevcutBelge.notlar ?? "");
+  }
 
   // Yeni belgede tür değişince otomatik belge no öner
   const handleTurDegis = async (yeniTur: BelgeTur) => {
@@ -151,12 +181,14 @@ export function BelgeFormView({ belgeId }: BelgeFormViewProps) {
     }
   };
 
-  // İlk yüklemede belge no öner (yeni mod)
+  // İlk yüklemede belge no öner (yeni mod) — tur zaten "fatura" olarak başlatıldı
   React.useEffect(() => {
-    if (!duzenleme) {
-      handleTurDegis("fatura");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (duzenleme) return;
+    let cancelled = false;
+    sonrakiBelgeNoGetir("fatura")
+      .then((sira) => { if (!cancelled) setBelgeNo(belgeNoOner("fatura", sira)); })
+      .catch(() => { if (!cancelled) setBelgeNo(belgeNoOner("fatura", 1)); });
+    return () => { cancelled = true; };
   }, [duzenleme]);
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { CreditCard, Loader2, X } from "lucide-react";
+import { CreditCard, Loader2, AlertCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 
 import { useTopluOdemeEkle } from "@/hooks/useCari";
-import { paraFormat, bugunYYYYMMDD } from "@/lib/cari";
+import { paraFormat, bugunYYYYMMDD, odemeAsimiVarMi } from "@/lib/cari";
 import type { BelgeListItem, ParaBirimi, OdemeYontem, TopluOdemePayload } from "@/types/cari";
 
 interface TopluOdemeModalProps {
@@ -52,8 +52,27 @@ export function TopluOdemeModal({ belgeler, acik, onKapat }: TopluOdemeModalProp
     setTutarlar(Object.fromEntries(belgeler.map((b) => [b.id, b.kalan.toFixed(2)])));
   };
 
+  const parsedKur = parseFloat(kur) || 1;
+  const asanBelgeIds = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const b of belgeler) {
+      const val = parseFloat(tutarlar[b.id] || "0");
+      if (val > 0 && odemeAsimiVarMi(b.kalan, val * parsedKur)) {
+        set.add(b.id);
+      }
+    }
+    return set;
+  }, [belgeler, tutarlar, parsedKur]);
+
+  const herhangiBirAsim = asanBelgeIds.size > 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (herhangiBirAsim) {
+      toast.error("Kalan borcu aşan tutarlar var, lütfen düzeltiniz.");
+      return;
+    }
 
     const kalemler = belgeler
       .map((b) => ({
@@ -180,28 +199,39 @@ export function TopluOdemeModal({ belgeler, acik, onKapat }: TopluOdemeModalProp
             </div>
 
             <div className="divide-y divide-border rounded-xl border overflow-hidden">
-              {belgeler.map((belge) => (
-                <div key={belge.id} className="flex items-center gap-3 px-3 py-2.5 bg-card">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold font-mono">{belge.belge_no}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{belge.aciklama}</p>
-                    <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
-                      Kalan: {paraFormat(belge.kalan, belge.para_birimi)}
-                    </p>
+              {belgeler.map((belge) => {
+                const asimVar = asanBelgeIds.has(belge.id);
+                return (
+                  <div key={belge.id} className="flex items-center gap-3 px-3 py-2.5 bg-card">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold font-mono">{belge.belge_no}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">{belge.aciklama}</p>
+                      <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+                        Kalan: {paraFormat(belge.kalan, "TRY")}
+                      </p>
+                      {asimVar && (
+                        <p className="text-[10px] text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1 mt-0.5">
+                          <AlertCircle className="h-3 w-3 shrink-0" />
+                          Kalan borcu aşıyor
+                        </p>
+                      )}
+                    </div>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={tutarlar[belge.id] ?? ""}
+                      onChange={(e) =>
+                        setTutarlar((prev) => ({ ...prev, [belge.id]: e.target.value }))
+                      }
+                      className={`w-28 h-8 text-sm text-right tabular-nums ${
+                        asimVar ? "border-rose-500 focus-visible:ring-rose-500/30" : ""
+                      }`}
+                      placeholder="0.00"
+                    />
                   </div>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={tutarlar[belge.id] ?? ""}
-                    onChange={(e) =>
-                      setTutarlar((prev) => ({ ...prev, [belge.id]: e.target.value }))
-                    }
-                    className="w-28 h-8 text-sm text-right tabular-nums"
-                    placeholder="0.00"
-                  />
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -209,7 +239,7 @@ export function TopluOdemeModal({ belgeler, acik, onKapat }: TopluOdemeModalProp
             <Button type="button" variant="ghost" onClick={onKapat} disabled={isPending}>
               İptal
             </Button>
-            <Button type="submit" disabled={isPending} className="gap-1.5">
+            <Button type="submit" disabled={isPending || herhangiBirAsim} className="gap-1.5">
               {isPending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (

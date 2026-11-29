@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useMemo } from "react";
 import { toast } from "sonner";
-import { Save, Loader2, Banknote, HandCoins, Shield, TrendingDown } from "lucide-react";
+import { Save, Loader2, Banknote, HandCoins, Shield, TrendingDown, CheckSquare, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +15,9 @@ import { bankaEldenHesaplaYeni } from "@/lib/utils/maasHesap";
 import { formatPara, formatAdSoyad, num } from "@/lib/utils/index";
 import { DonemSecici } from "@/components/modules/bordro/DonemSecici";
 import { ExcelSutunSeciciModal } from "@/components/ui/ExcelSutunSeciciModal";
+import { TableFloatingBar } from "@/components/ui/TableFloatingBar";
 import { bankaOdemeExport, BANKA_TUM_SUTUNLAR, BANKA_SUTUN_SETLERI } from "@/lib/excel/bankaExport";
+import { useTableSelection } from "@/hooks/useTableSelection";
 
 interface SatirState {
   bordro_id: string;
@@ -46,6 +48,8 @@ export function BankaOdemeView() {
   const [yerelDuzenlemeler, setYerelDuzenlemeler] = useState<Record<string, SatirState>>({});
   const [isPending, startTransition] = useTransition();
   const [excelModalAcik, setExcelModalAcik] = useState(false);
+
+  const { seciliIds, toggleOne, toggleTum, temizle, tumSeciliMi, belirsizMi, seciliCount } = useTableSelection();
 
   // Satir state: yerel düzenleme varsa onu, yoksa hook verisini kullan
   const getSatir = (b: BankaOdemeSatiri): SatirState => {
@@ -164,6 +168,11 @@ export function BankaOdemeView() {
         <Table>
           <TableHeader>
             <TableRow className="text-xs">
+              <TableHead className="w-10">
+                <button onClick={() => toggleTum(siraliSatirListesi.map(b => b.bordro_id))} className="text-muted-foreground hover:text-primary transition-colors">
+                  {tumSeciliMi(siraliSatirListesi.map(b => b.bordro_id)) ? <CheckSquare className="h-3.5 w-3.5 text-primary" /> : <Square className="h-3.5 w-3.5 opacity-40" />}
+                </button>
+              </TableHead>
               <TableHead className="sticky left-0 bg-card z-10 w-8">#</TableHead>
               <TableHead className="sticky left-8 bg-card z-10 min-w-[140px]">Ad Soyad</TableHead>
               <TableHead className="text-muted-foreground">Bordro Bankası</TableHead>
@@ -179,18 +188,18 @@ export function BankaOdemeView() {
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
-                  {Array.from({ length: 9 }).map((_, j) => (
+                  {Array.from({ length: 10 }).map((_, j) => (
                     <TableCell key={j}><Skeleton className="h-4 w-20" /></TableCell>
                   ))}
                 </TableRow>
               ))
             ) : isError ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-10 text-destructive">Veriler yüklenirken hata oluştu.</TableCell>
+                <TableCell colSpan={10} className="text-center py-10 text-destructive">Veriler yüklenirken hata oluştu.</TableCell>
               </TableRow>
             ) : siraliSatirListesi.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
                   Bu dönemde bordro kaydı yok.
                 </TableCell>
               </TableRow>
@@ -199,7 +208,12 @@ export function BankaOdemeView() {
                 const s = getSatir(b);
                 const elden = bankaEldenHesaplaYeni(s.bordro_elden ?? 0, s.banka, b.bordro_banka, s.tazminat, s.avans);
                 return (
-                  <TableRow key={b.bordro_id}>
+                  <TableRow key={b.bordro_id} className={`group ${seciliIds.has(b.bordro_id) ? "bg-primary/5" : ""}`}>
+                    <TableCell className="w-10">
+                      <button onClick={() => toggleOne(b.bordro_id)} className="text-muted-foreground hover:text-primary transition-colors">
+                        {seciliIds.has(b.bordro_id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 opacity-20 group-hover:opacity-50" />}
+                      </button>
+                    </TableCell>
                     <TableCell className="sticky left-0 bg-card text-muted-foreground text-xs">{idx + 1}</TableCell>
                     <TableCell className="sticky left-8 bg-card font-medium">
                       {formatAdSoyad(b.personel.ad, b.personel.soyad)}
@@ -276,6 +290,12 @@ export function BankaOdemeView() {
             ay: seciliDonemAy,
           })
         }
+      />
+
+      <TableFloatingBar
+        seciliCount={seciliCount}
+        onTemizle={temizle}
+        goster={{ pdf: true, xlsx: true, docx: false }}
       />
     </div>
   );

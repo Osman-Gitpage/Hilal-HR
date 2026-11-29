@@ -134,9 +134,11 @@ const icerik = {
   },
   footer: {
     telif: `© ${new Date().getFullYear()} Hilal Office. Tüm hakları saklıdır.`,
-    gizlilik: "Gizlilik Politikası",
-    kullanim: "Kullanım Şartları",
-    kvkk: "KVKK",
+    linkler: [
+      { etiket: "Gizlilik Politikası", href: "/gizlilik-politikasi" },
+      { etiket: "Kullanım Şartları", href: "/kullanim-sartlari" },
+      { etiket: "KVKK", href: "/kvkk" },
+    ],
   },
 } as const;
 
@@ -436,14 +438,14 @@ function Footer() {
           {icerik.footer.telif}
         </p>
         <div className="flex items-center gap-6">
-          {(["gizlilik", "kullanim", "kvkk"] as const).map((key) => (
-            <a
-              key={key}
-              href="#"
+          {icerik.footer.linkler.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
               className="text-xs text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors"
             >
-              {icerik.footer[key]}
-            </a>
+              {item.etiket}
+            </Link>
           ))}
         </div>
       </div>

@@ -2,8 +2,6 @@ import { z } from "zod";
 import {
   guvenliMetinSchema,
   paraTutariSchema,
-  vknOrTcknSchema,
-  telefonGsmSchema,
   emailSchema,
   isValidDateString,
 } from "./core";
@@ -15,12 +13,11 @@ import {
 
 export const firmaSchema = z.object({
   ad: guvenliMetinSchema(2, 150, true),
-  notlar: guvenliMetinSchema(1, 500, false).nullable().optional(),
-  vkn: vknOrTcknSchema.optional(),
-  vergi_dairesi: guvenliMetinSchema(1, 100, false).nullable().optional(),
-  telefon: telefonGsmSchema.optional(),
-  email: emailSchema(false).optional(),
+  vergi_no: guvenliMetinSchema(1, 50, false).nullable().optional(),
+  telefon: guvenliMetinSchema(1, 30, false).nullable().optional(),
+  email: emailSchema(false).nullable().optional(),
   adres: guvenliMetinSchema(1, 255, false).nullable().optional(),
+  notlar: guvenliMetinSchema(1, 500, false).nullable().optional(),
 });
 
 export const belgeSchema = z.object({

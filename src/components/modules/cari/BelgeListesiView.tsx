@@ -7,15 +7,14 @@ import {
   Plus, Search, List, LayoutGrid, FileText, TrendingUp,
   CheckSquare, Square, AlertCircle,
   Building2, ChevronRight, Loader2, ReceiptText, FileClock,
-  FileCheck2, CreditCard, FileSpreadsheet, Ship, CalendarDays,
+  FileCheck2, FileSpreadsheet, Ship, CalendarDays,
   ChevronUp, ChevronDown, ChevronsUpDown, SlidersHorizontal,
   X, Sparkles, ChevronLeft,
-  Download, FileDown, Edit3, Trash2,
+  Download, FileDown, Edit3, Trash2, PanelRight,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -58,20 +57,61 @@ import {
 
 import { useBelgeList, useCariKpi, useFirmaList, useBelgeSil } from "@/hooks/useCari";
 import { paraFormat, formatKur, tarihFormat } from "@/lib/cari";
-import type { BelgeListItem, BelgeTur, OdemeDurumu, ParaBirimi, BelgeListFiltre } from "@/types/cari";
+import type {
+  BelgeListItem,
+  BelgeTur,
+  OdemeDurumu,
+  ParaBirimi,
+  BelgeListFiltre,
+  CiftDosyaDurumu,
+} from "@/types/cari";
 import { TopluOdemeModal } from "./TopluOdemeModal";
 import { BelgeImportModal } from "./BelgeImportModal";
 import { HizliDuzenleModal } from "./HizliDuzenleModal";
+import { BelgeDetaySheet } from "./BelgeDetaySheet";
 import { cariListeExcel } from "@/lib/excel/cariExport";
 import { cariListePdf, seciliBelgelerPdf } from "@/lib/pdf/cariPdf";
+import { TableFloatingBar } from "@/components/ui/TableFloatingBar";
 
 // ─── Sabitler ────────────────────────────────────────────────────────────────
 
 const GORUNTULEME_KEY = "cari-goruntuleme";
 const SAYFA_BOYUTU = 25;
+const MEVCUT_YIL = new Date().getFullYear();
+const YIL_SECENEKLERI = Array.from({ length: MEVCUT_YIL - 2019 }, (_, i) => MEVCUT_YIL - i);
 
 type SiralamaSutun = "belge_no" | "tarih" | "tutar" | "kalan" | "odeme_durumu";
 interface Siralama { sutun: SiralamaSutun; yon: "asc" | "desc" }
+
+// ─── Durum param parser (component dışında — her render'da yeniden oluşmaz) ──
+
+function parseDurumParam(dParam: string | null): Set<OdemeDurumu> {
+  const durumSet = new Set<OdemeDurumu>();
+  if (dParam) {
+    const decoded = decodeURIComponent(dParam).replace(/%2C/gi, ",");
+    decoded.split(",").forEach((item) => {
+      const clean = item.trim().toLowerCase();
+      if (clean === "odendi" || clean === "kismi" || clean === "odenmedi") {
+        durumSet.add(clean as OdemeDurumu);
+      }
+    });
+  }
+  return durumSet;
+}
+
+function parseParaBirimiParam(pbParam: string | null): Set<ParaBirimi> {
+  const pbSet = new Set<ParaBirimi>();
+  if (pbParam) {
+    const decoded = decodeURIComponent(pbParam).replace(/%2C/gi, ",");
+    decoded.split(",").forEach((item) => {
+      const clean = item.trim().toUpperCase();
+      if (clean === "TRY" || clean === "USD" || clean === "EUR") {
+        pbSet.add(clean as ParaBirimi);
+      }
+    });
+  }
+  return pbSet;
+}
 
 // ─── Belge Tür Seçici ────────────────────────────────────────────────────────
 
@@ -374,11 +414,47 @@ function SiralamaBaslik({
 
 // ─── Tablo Satırı ─────────────────────────────────────────────────────────────
 
-function BelgeSatiri({
+function EksikDosyaIkon({
+  durum,
+  detay,
+}: {
+  durum: CiftDosyaDurumu;
+  detay?: string | null;
+}) {
+  if (durum === "tam") return null;
+
+  const renkCls =
+    durum === "cift_yok"
+      ? "text-muted-foreground/55 hover:text-amber-500"
+      : "text-amber-500/85 hover:text-amber-600 dark:text-amber-400/85 dark:hover:text-amber-300";
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={(props) => (
+          <span
+            {...props}
+            onClick={(e) => e.stopPropagation()}
+            className={`inline-flex items-center justify-center transition-colors ${renkCls}`}
+          >
+            <AlertCircle className="h-3.5 w-3.5" />
+          </span>
+        )}
+      />
+      <TooltipContent side="left" className="text-xs">
+        {detay ?? "Eksik dosya"}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+const BelgeSatiri = React.memo(function BelgeSatiri({
   belge,
   secili,
   onSecToggle,
   onClick,
+  onDetay,
+  onEksikDosya,
   onHizliDuzenle,
   onDuzenle,
   onSil,
@@ -387,6 +463,8 @@ function BelgeSatiri({
   secili: boolean;
   onSecToggle: () => void;
   onClick: () => void;
+  onDetay: (belge: BelgeListItem) => void;
+  onEksikDosya: (belge: BelgeListItem) => void;
   onHizliDuzenle: (belge: BelgeListItem) => void;
   onDuzenle: (belge: BelgeListItem) => void;
   onSil: (belge: BelgeListItem) => void;
@@ -467,13 +545,24 @@ function BelgeSatiri({
             <TableCell onClick={onClick} className="py-3">
               <DurumBadge durum={belge.odeme_durumu} gecikmiş={belge.gecikmiş} />
             </TableCell>
-            <TableCell onClick={onClick} className="py-3 w-8">
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/20 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+            <TableCell onClick={onClick} className="py-3 w-12">
+              <div className="flex items-center justify-end gap-1.5">
+                <EksikDosyaIkon durum={belge.cift_dosya_durumu} detay={belge.eksik_cift_detay} />
+                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/20 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+              </div>
             </TableCell>
           </TableRow>
         )}
       />
-      <ContextMenuContent className="w-48">
+      <ContextMenuContent className="w-52">
+        <ContextMenuItem
+          onClick={() => onDetay(belge)}
+          className="gap-2 cursor-pointer text-xs"
+        >
+          <PanelRight className="h-3.5 w-3.5 text-primary" />
+          <span>Detay</span>
+        </ContextMenuItem>
+        <ContextMenuSeparator />
         <ContextMenuItem
           onClick={() => onHizliDuzenle(belge)}
           className="gap-2 cursor-pointer text-xs"
@@ -497,18 +586,39 @@ function BelgeSatiri({
           <Trash2 className="h-3.5 w-3.5" />
           <span>Sil</span>
         </ContextMenuItem>
+        {belge.cift_dosya_durumu !== "tam" && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              onClick={() => onEksikDosya(belge)}
+              className="gap-2 cursor-pointer text-xs text-amber-600 dark:text-amber-400"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="font-medium leading-tight">Eksik Dosya</p>
+                {belge.eksik_cift_detay && (
+                  <p className="text-[10px] text-muted-foreground truncate">
+                    {belge.eksik_cift_detay}
+                  </p>
+                )}
+              </div>
+            </ContextMenuItem>
+          </>
+        )}
       </ContextMenuContent>
     </ContextMenu>
   );
-}
+});
 
 // ─── Izgara Kartı ─────────────────────────────────────────────────────────────
 
-function BelgeKarti({
+const BelgeKarti = React.memo(function BelgeKarti({
   belge,
   secili,
   onSecToggle,
   onClick,
+  onDetay,
+  onEksikDosya,
   onHizliDuzenle,
   onDuzenle,
   onSil,
@@ -517,6 +627,8 @@ function BelgeKarti({
   secili: boolean;
   onSecToggle: () => void;
   onClick: () => void;
+  onDetay: (belge: BelgeListItem) => void;
+  onEksikDosya: (belge: BelgeListItem) => void;
   onHizliDuzenle: (belge: BelgeListItem) => void;
   onDuzenle: (belge: BelgeListItem) => void;
   onSil: (belge: BelgeListItem) => void;
@@ -602,13 +714,24 @@ function BelgeKarti({
               )}
               <div className="flex items-center justify-between">
                 <DurumBadge durum={belge.odeme_durumu} gecikmiş={belge.gecikmiş} />
-                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/20 group-hover:text-primary transition-colors" />
+                <div className="flex items-center gap-1.5">
+                  <EksikDosyaIkon durum={belge.cift_dosya_durumu} detay={belge.eksik_cift_detay} />
+                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/20 group-hover:text-primary transition-colors" />
+                </div>
               </div>
             </div>
           </div>
         )}
       />
-      <ContextMenuContent className="w-48">
+      <ContextMenuContent className="w-52">
+        <ContextMenuItem
+          onClick={() => onDetay(belge)}
+          className="gap-2 cursor-pointer text-xs"
+        >
+          <PanelRight className="h-3.5 w-3.5 text-primary" />
+          <span>Detay</span>
+        </ContextMenuItem>
+        <ContextMenuSeparator />
         <ContextMenuItem
           onClick={() => onHizliDuzenle(belge)}
           className="gap-2 cursor-pointer text-xs"
@@ -632,10 +755,29 @@ function BelgeKarti({
           <Trash2 className="h-3.5 w-3.5" />
           <span>Sil</span>
         </ContextMenuItem>
+        {belge.cift_dosya_durumu !== "tam" && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              onClick={() => onEksikDosya(belge)}
+              className="gap-2 cursor-pointer text-xs text-amber-600 dark:text-amber-400"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="font-medium leading-tight">Eksik Dosya</p>
+                {belge.eksik_cift_detay && (
+                  <p className="text-[10px] text-muted-foreground truncate">
+                    {belge.eksik_cift_detay}
+                  </p>
+                )}
+              </div>
+            </ContextMenuItem>
+          </>
+        )}
       </ContextMenuContent>
     </ContextMenu>
   );
-}
+});
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
@@ -686,41 +828,42 @@ export function BelgeListesiView() {
     if (t === "fatura" || t === "proforma" || t === "hesap_bilgisi") return t;
     return "tumu";
   });
-  // Çoklu durum filtresi — %2C ve virgül ayrıştırma güvencesi
-  const parseDurumParam = (dParam: string | null): Set<OdemeDurumu> => {
-    const durumSet = new Set<OdemeDurumu>();
-    if (dParam) {
-      const decoded = decodeURIComponent(dParam).replace(/%2C/gi, ",");
-      decoded.split(",").forEach((item) => {
-        const clean = item.trim().toLowerCase();
-        if (clean === "odendi" || clean === "kismi" || clean === "odenmedi") {
-          durumSet.add(clean as OdemeDurumu);
-        }
-      });
-    }
-    return durumSet;
-  };
 
   const [seciliDurumlar, setSeciliDurumlar] = React.useState<Set<OdemeDurumu>>(() => {
     return parseDurumParam(searchParams.get("durum"));
+  });
+  const [seciliParaBirimleri, setSeciliParaBirimleri] = React.useState<Set<ParaBirimi>>(() => {
+    return parseParaBirimiParam(searchParams.get("pb"));
   });
   const [firmaId, setFirmaId] = React.useState<string>(() => {
     const p = searchParams.get("firmaId");
     if (p === "yok") return "__yok";
     return p ?? "tumu";
   });
+  const [dosyaDurumu, setDosyaDurumu] = React.useState<CiftDosyaDurumu | "eksik" | "tumu">(() => {
+    const dd = searchParams.get("dosyaDurumu");
+    if (
+      dd === "eksik" ||
+      dd === "tam" ||
+      dd === "dekont_eksik" ||
+      dd === "belge_eksik" ||
+      dd === "her_ikisi_eksik" ||
+      dd === "cift_yok"
+    ) {
+      return dd;
+    }
+    return "tumu";
+  });
   // aramaDebounce — URL'den gelen ilk değerle senkronize başlar
   const [aramaDebounce, setAramaDebounce] = React.useState(() => searchParams.get("arama") ?? "");
-  const mevcutYil = new Date().getFullYear();
   const [yil, setYil] = React.useState<number>(() => {
     const y = searchParams.get("yil");
     if (y) {
       const parsed = Number(y);
       if (!isNaN(parsed)) return parsed;
     }
-    return mevcutYil;
+    return MEVCUT_YIL;
   });
-  const yilSecenekleri = Array.from({ length: mevcutYil - 2019 }, (_, i) => mevcutYil - i);
 
   const [filtrePanelAcik, setFiltrePanelAcik] = React.useState(false);
 
@@ -729,41 +872,54 @@ export function BelgeListesiView() {
     return () => clearTimeout(t);
   }, [arama]);
 
-  // Filtre/arama/yıl değişince sayfayı sıfırla
-  React.useEffect(() => { setSayfa(1); }, [aramaDebounce, seciliDurumlar, firmaId, yil]);
+  const [sayfa, setSayfa] = React.useState(1);
 
   React.useEffect(() => {
     const params = new URLSearchParams();
     if (aramaDebounce) params.set("arama", aramaDebounce);
     if (tur !== "tumu") params.set("tur", tur);
     if (seciliDurumlar.size > 0) params.set("durum", [...seciliDurumlar].join(","));
+    if (seciliParaBirimleri.size > 0) params.set("pb", [...seciliParaBirimleri].join(","));
     if (firmaId !== "tumu") params.set("firmaId", firmaId);
-    if (yil !== mevcutYil) params.set("yil", String(yil));
+    if (dosyaDurumu !== "tumu") params.set("dosyaDurumu", dosyaDurumu);
+    if (yil !== MEVCUT_YIL) params.set("yil", String(yil));
     const queryString = params.toString();
     const newUrl = queryString ? `?${queryString}` : window.location.pathname;
     window.history.replaceState(null, "", newUrl);
-  }, [aramaDebounce, tur, seciliDurumlar, firmaId, yil, mevcutYil]);
+  }, [aramaDebounce, tur, seciliDurumlar, seciliParaBirimleri, firmaId, dosyaDurumu, yil]);
 
   const [seciliIds, setSeciliIds] = React.useState<Set<string>>(new Set());
   const [topluOdemeAcik, setTopluOdemeAcik] = React.useState(false);
   const [importModalAcik, setImportModalAcik] = React.useState(false);
   const [hizliDuzenleBelge, setHizliDuzenleBelge] = React.useState<BelgeListItem | null>(null);
   const [silinecekBelge, setSilinecekBelge] = React.useState<BelgeListItem | null>(null);
+  const [detayBelgeId, setDetayBelgeId] = React.useState<string | null>(null);
+  const [detaySekme, setDetaySekme] = React.useState<"odemeler" | "dosyalar" | "notlar">("odemeler");
   const { mutateAsync: belgeSil, isPending: siliniyor } = useBelgeSil();
 
-  const handleHizliDuzenle = (b: BelgeListItem) => {
+  const handleHizliDuzenle = React.useCallback((b: BelgeListItem) => {
     setHizliDuzenleBelge(b);
-  };
+  }, []);
 
-  const handleDuzenle = (b: BelgeListItem) => {
+  const handleDuzenle = React.useCallback((b: BelgeListItem) => {
     router.push(`/cari/belge/${b.id}/duzenle`);
-  };
+  }, [router]);
 
-  const handleSilOnay = (b: BelgeListItem) => {
+  const handleSilOnay = React.useCallback((b: BelgeListItem) => {
     setSilinecekBelge(b);
-  };
+  }, []);
 
-  const handleBelgeSil = async () => {
+  const handleDetay = React.useCallback((b: BelgeListItem) => {
+    setDetaySekme("odemeler");
+    setDetayBelgeId(b.id);
+  }, []);
+
+  const handleEksikDosya = React.useCallback((b: BelgeListItem) => {
+    setDetaySekme("dosyalar");
+    setDetayBelgeId(b.id);
+  }, []);
+
+  const handleBelgeSil = React.useCallback(async () => {
     if (!silinecekBelge) return;
     try {
       const res = await belgeSil(silinecekBelge.id);
@@ -782,9 +938,8 @@ export function BelgeListesiView() {
     } finally {
       setSilinecekBelge(null);
     }
-  };
+  }, [silinecekBelge, belgeSil]);
 
-  const [sayfa, setSayfa] = React.useState(1);
   const [exportMenuAcik, setExportMenuAcik] = React.useState(false);
   const [exportYukleniyor, setExportYukleniyor] = React.useState<"excel" | "pdf" | "secili-pdf" | null>(null);
   const exportMenuRef = React.useRef<HTMLDivElement>(null);
@@ -800,7 +955,58 @@ export function BelgeListesiView() {
     return () => document.removeEventListener("mousedown", handler);
   }, [exportMenuAcik]);
 
-  const handleExcelExport = async () => {
+  const filtre = React.useMemo<BelgeListFiltre>(() => ({
+    tur: tur !== "tumu" ? tur : undefined,
+    durumlar: seciliDurumlar.size > 0 ? [...seciliDurumlar] : undefined,
+    para_birimleri: seciliParaBirimleri.size > 0 ? [...seciliParaBirimleri] : undefined,
+    arama: aramaDebounce || undefined,
+    firma_id: firmaId !== "tumu" ? firmaId : undefined,
+    dosya_durumu: dosyaDurumu !== "tumu" ? dosyaDurumu : undefined,
+    yil,
+  }), [tur, seciliDurumlar, seciliParaBirimleri, aramaDebounce, firmaId, dosyaDurumu, yil]);
+
+  const herhangiBirFiltre = !!(
+    arama ||
+    tur !== "tumu" ||
+    seciliDurumlar.size > 0 ||
+    seciliParaBirimleri.size > 0 ||
+    firmaId !== "tumu" ||
+    dosyaDurumu !== "tumu"
+  );
+
+  const { data: belgelerData, isLoading: belgeYukleniyor } = useBelgeList(filtre);
+  const belgeler = React.useMemo(() => belgelerData ?? [], [belgelerData]);
+  const { data: kpiData = [], isLoading: kpiYukleniyor } = useCariKpi(yil);
+  const { data: firmalar = [] } = useFirmaList();
+
+  const [siralama, setSiralama] = React.useState<Siralama | null>(null);
+
+  const siralamaToggle = React.useCallback((sutun: SiralamaSutun) => {
+    setSiralama((prev) => {
+      if (!prev || prev.sutun !== sutun) return { sutun, yon: "asc" };
+      if (prev.yon === "asc") return { sutun, yon: "desc" };
+      return null;
+    });
+  }, []);
+
+  const siraliiBelgeler = React.useMemo(() => {
+    if (!siralama) return belgeler;
+    return [...belgeler].sort((a, b) => {
+      const { sutun, yon } = siralama;
+      let cmp = 0;
+      if (sutun === "belge_no") cmp = a.belge_no.localeCompare(b.belge_no, "tr");
+      else if (sutun === "tarih") cmp = a.tarih.localeCompare(b.tarih);
+      else if (sutun === "tutar") cmp = a.tutar * a.kur - b.tutar * b.kur;
+      else if (sutun === "kalan") cmp = a.kalan - b.kalan;
+      else if (sutun === "odeme_durumu") {
+        const s: Record<string, number> = { odenmedi: 0, kismi: 1, odendi: 2 };
+        cmp = (s[a.odeme_durumu] ?? 0) - (s[b.odeme_durumu] ?? 0);
+      }
+      return yon === "asc" ? cmp : -cmp;
+    });
+  }, [belgeler, siralama]);
+
+  const handleExcelExport = React.useCallback(async () => {
     setExportYukleniyor("excel");
     setExportMenuAcik(false);
     try {
@@ -808,9 +1014,9 @@ export function BelgeListesiView() {
     } finally {
       setExportYukleniyor(null);
     }
-  };
+  }, [siraliiBelgeler, yil]);
 
-  const handlePdfExport = async () => {
+  const handlePdfExport = React.useCallback(async () => {
     setExportYukleniyor("pdf");
     setExportMenuAcik(false);
     try {
@@ -833,47 +1039,39 @@ export function BelgeListesiView() {
     } finally {
       setExportYukleniyor(null);
     }
-  };
+  }, [siraliiBelgeler, seciliDurumlar, tur, firmalar, firmaId, yil]);
 
-  const handleSeciliPdfExport = async () => {
+  const seciliBelgeler = React.useMemo(() => belgeler.filter((b) => seciliIds.has(b.id)), [belgeler, seciliIds]);
+
+  const handleSeciliPdfExport = React.useCallback(async () => {
     setExportYukleniyor("secili-pdf");
     try {
       await seciliBelgelerPdf(seciliBelgeler);
     } finally {
       setExportYukleniyor(null);
     }
-  };
+  }, [seciliBelgeler]);
 
-  const filtre: BelgeListFiltre = {
-    tur: tur !== "tumu" ? tur : undefined,
-    durumlar: seciliDurumlar.size > 0 ? [...seciliDurumlar] : undefined,
-    arama: aramaDebounce || undefined,
-    firma_id: firmaId !== "tumu" ? firmaId : undefined,
-    yil,
-  };
-
-  const herhangiBirFiltre = !!(arama || tur !== "tumu" || seciliDurumlar.size > 0 || firmaId !== "tumu");
-
-  const { data: belgeler = [], isLoading: belgeYukleniyor } = useBelgeList(filtre);
-  const { data: kpiData = [], isLoading: kpiYukleniyor } = useCariKpi(yil);
-  const { data: firmalar = [] } = useFirmaList();
-
-  const handleGoruntuleme = (mod: "liste" | "izgara") => {
+  const handleGoruntuleme = React.useCallback((mod: "liste" | "izgara") => {
     setGoruntuleme(mod);
     localStorage.setItem(GORUNTULEME_KEY, mod);
-  };
+  }, []);
 
-  const toggleSec = (id: string) => {
+  const toggleSec = React.useCallback((id: string) => {
     setSeciliIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  };
+  }, []);
+
+  // Sayfalama
+  const toplamSayfa = Math.max(1, Math.ceil(siraliiBelgeler.length / SAYFA_BOYUTU));
+  const sayfaBelgeleri = siraliiBelgeler.slice((sayfa - 1) * SAYFA_BOYUTU, sayfa * SAYFA_BOYUTU);
 
   // "Tümünü seç" — sadece mevcut sayfadaki belgeleri seçer/kaldırır
-  const tumunuSec = () => {
+  const tumunuSec = React.useCallback(() => {
     const sayfaIdleri = sayfaBelgeleri.map((b) => b.id);
     const hepsiSecili = sayfaIdleri.every((id) => seciliIds.has(id));
     setSeciliIds((prev) => {
@@ -885,46 +1083,13 @@ export function BelgeListesiView() {
       }
       return next;
     });
-  };
-
-  const seciliBelgeler = belgeler.filter((b) => seciliIds.has(b.id));
-
-  const [siralama, setSiralama] = React.useState<Siralama | null>(null);
-
-  const siralamaToggle = (sutun: SiralamaSutun) => {
-    setSiralama((prev) => {
-      if (!prev || prev.sutun !== sutun) return { sutun, yon: "asc" };
-      if (prev.yon === "asc") return { sutun, yon: "desc" };
-      return null;
-    });
-  };
-
-  const siraliiBelgeler = React.useMemo(() => {
-    if (!siralama) return belgeler;
-    return [...belgeler].sort((a, b) => {
-      const { sutun, yon } = siralama;
-      let cmp = 0;
-      if (sutun === "belge_no") cmp = a.belge_no.localeCompare(b.belge_no, "tr");
-      else if (sutun === "tarih") cmp = a.tarih.localeCompare(b.tarih);
-      else if (sutun === "tutar") cmp = a.tutar * a.kur - b.tutar * b.kur;
-      else if (sutun === "kalan") cmp = a.kalan - b.kalan;
-      else if (sutun === "odeme_durumu") {
-        const s: Record<string, number> = { odenmedi: 0, kismi: 1, odendi: 2 };
-        cmp = (s[a.odeme_durumu] ?? 0) - (s[b.odeme_durumu] ?? 0);
-      }
-      return yon === "asc" ? cmp : -cmp;
-    });
-  }, [belgeler, siralama]);
-
-  // Sayfalama
-  const toplamSayfa = Math.max(1, Math.ceil(siraliiBelgeler.length / SAYFA_BOYUTU));
-  const sayfaBelgeleri = siraliiBelgeler.slice((sayfa - 1) * SAYFA_BOYUTU, sayfa * SAYFA_BOYUTU);
+  }, [sayfaBelgeleri, seciliIds]);
 
   // Tür değişince sayfayı sıfırla
-  const handleTurDegis = (t: TurSecim) => {
+  const handleTurDegis = React.useCallback((t: TurSecim) => {
     setTur(t);
     setSayfa(1);
-  };
+  }, []);
 
   // Tür sayıları (client-side, yüklü veriden)
   const turSayilari = React.useMemo(() => {
@@ -934,7 +1099,12 @@ export function BelgeListesiView() {
   }, [belgeler]);
 
   // Aktif filtre sayısı (tür hariç — tür artık kart seçici aracılığıyla yönetiliyor)
-  const aktifFiltreSayisi = [seciliDurumlar.size > 0, firmaId !== "tumu"].filter(Boolean).length;
+  const aktifFiltreSayisi = [
+    seciliDurumlar.size > 0,
+    seciliParaBirimleri.size > 0,
+    firmaId !== "tumu",
+    dosyaDurumu !== "tumu",
+  ].filter(Boolean).length;
 
   return (
     <TooltipProvider>
@@ -942,122 +1112,122 @@ export function BelgeListesiView() {
 
         {/* ── Sayfa Başlığı ── */}
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <Sparkles className="h-4 w-4 text-primary/60" />
-              <span className="text-xs font-semibold text-muted-foreground tracking-widest uppercase">
-                Cari Yönetimi
-              </span>
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <Sparkles className="h-4 w-4 text-primary/60" />
+                <span className="text-xs font-semibold text-muted-foreground tracking-widest uppercase">
+                  Cari Yönetimi
+                </span>
+              </div>
+              <h1 className="text-2xl font-black tracking-tight text-foreground">
+                Belgeler &amp; Ödemeler
+              </h1>
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-foreground">
-              Belgeler & Ödemeler
-            </h1>
-          </div>
-          <div className="flex items-center gap-2 mt-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => router.push("/cari/firma")}
-              className="gap-1.5 h-9 text-muted-foreground hover:text-foreground"
-            >
-              <Building2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Firmalar</span>
-            </Button>
+            <div className="flex items-center gap-2 mt-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push("/cari/firma")}
+                className="gap-1.5 h-9 text-muted-foreground hover:text-foreground"
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Firmalar</span>
+              </Button>
 
-            {/* Dışa Aktar Dropdown */}
-            <div className="relative" ref={exportMenuRef}>
+              {/* Dışa Aktar Dropdown */}
+              <div className="relative" ref={exportMenuRef}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setExportMenuAcik((p) => !p)}
+                  disabled={belgeler.length === 0 || exportYukleniyor !== null}
+                  className="gap-1.5 h-9"
+                >
+                  {exportYukleniyor === "excel" || exportYukleniyor === "pdf" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden sm:inline">Dışa Aktar</span>
+                  <ChevronDown className="h-3 w-3 opacity-60" />
+                </Button>
+
+                {exportMenuAcik && (
+                  <div className="absolute right-0 top-full mt-1.5 w-52 rounded-xl border border-border/60 bg-popover shadow-xl z-50
+                    animate-in fade-in slide-in-from-top-1 duration-150 overflow-hidden">
+                    <div className="px-3 py-2 border-b border-border/40">
+                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                        {siraliiBelgeler.length} belge
+                      </p>
+                    </div>
+                    <div className="p-1">
+                      <button
+                        onClick={handleExcelExport}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm hover:bg-muted transition-colors text-left"
+                      >
+                        <div className="h-7 w-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center shrink-0">
+                          <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-xs">Excel (.xlsx)</p>
+                          <p className="text-[10px] text-muted-foreground">Detay + özet sayfası</p>
+                        </div>
+                      </button>
+                      <button
+                        onClick={handlePdfExport}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm hover:bg-muted transition-colors text-left"
+                      >
+                        <div className="h-7 w-7 rounded-lg bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center shrink-0">
+                          <FileDown className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-xs">PDF Raporu</p>
+                          <p className="text-[10px] text-muted-foreground">Tam liste, baskıya hazır</p>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setExportMenuAcik((p) => !p)}
-                disabled={belgeler.length === 0 || exportYukleniyor !== null}
+                onClick={() => setImportModalAcik(true)}
                 className="gap-1.5 h-9"
               >
-                {exportYukleniyor === "excel" || exportYukleniyor === "pdf" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" />
-                )}
-                <span className="hidden sm:inline">Dışa Aktar</span>
-                <ChevronDown className="h-3 w-3 opacity-60" />
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">İçe Aktar</span>
               </Button>
-
-              {exportMenuAcik && (
-                <div className="absolute right-0 top-full mt-1.5 w-52 rounded-xl border border-border/60 bg-popover shadow-xl z-50
-                  animate-in fade-in slide-in-from-top-1 duration-150 overflow-hidden">
-                  <div className="px-3 py-2 border-b border-border/40">
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                      {siraliiBelgeler.length} belge
-                    </p>
-                  </div>
-                  <div className="p-1">
-                    <button
-                      onClick={handleExcelExport}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm hover:bg-muted transition-colors text-left"
-                    >
-                      <div className="h-7 w-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center shrink-0">
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-xs">Excel (.xlsx)</p>
-                        <p className="text-[10px] text-muted-foreground">Detay + özet sayfası</p>
-                      </div>
-                    </button>
-                    <button
-                      onClick={handlePdfExport}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm hover:bg-muted transition-colors text-left"
-                    >
-                      <div className="h-7 w-7 rounded-lg bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center shrink-0">
-                        <FileDown className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-xs">PDF Raporu</p>
-                        <p className="text-[10px] text-muted-foreground">Tam liste, baskıya hazır</p>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              )}
+              <Button
+                size="sm"
+                onClick={() => router.push("/cari/belge/yeni")}
+                className="gap-1.5 h-9"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Yeni Belge
+              </Button>
             </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setImportModalAcik(true)}
-              className="gap-1.5 h-9"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">İçe Aktar</span>
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => router.push("/cari/belge/yeni")}
-              className="gap-1.5 h-9"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Yeni Belge
-            </Button>
           </div>
-        </div>
 
         {/* ── KPI Kartları ── */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {kpiYukleniyor
-            ? Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-44 rounded-2xl" />
-              ))
-            : kpiData.length === 0
-            ? (
-              <div className="col-span-3 rounded-2xl border border-dashed border-border/60 p-8 flex flex-col items-center justify-center text-center">
-                <div className="h-12 w-12 rounded-2xl bg-muted/50 flex items-center justify-center mb-3">
-                  <TrendingUp className="h-5 w-5 text-muted-foreground/40" />
+            {kpiYukleniyor
+              ? Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-44 rounded-2xl" />
+                ))
+              : kpiData.length === 0
+              ? (
+                <div className="col-span-3 rounded-2xl border border-dashed border-border/60 p-8 flex flex-col items-center justify-center text-center">
+                  <div className="h-12 w-12 rounded-2xl bg-muted/50 flex items-center justify-center mb-3">
+                    <TrendingUp className="h-5 w-5 text-muted-foreground/40" />
+                  </div>
+                  <p className="text-sm font-medium text-muted-foreground">{yil} yılına ait veri bulunamadı</p>
                 </div>
-                <p className="text-sm font-medium text-muted-foreground">{yil} yılına ait veri bulunamadı</p>
-              </div>
-            )
-            : kpiData.map((k) => <KpiKart key={k.para_birimi} {...k} />)
-          }
-        </div>
+              )
+              : kpiData.map((k) => <KpiKart key={k.para_birimi} {...k} />)
+            }
+          </div>
 
         {/* ── Belge Tür Seçici ── */}
         {!belgeYukleniyor && (
@@ -1085,12 +1255,12 @@ export function BelgeListesiView() {
               <Input
                 placeholder="Ara… belge, firma, gemi"
                 value={arama}
-                onChange={(e) => setArama(e.target.value)}
+                onChange={(e) => { setArama(e.target.value); setSayfa(1); }}
                 className="pl-9 h-9 text-sm bg-muted/30 border-transparent focus:border-border focus:bg-background transition-all"
               />
               {arama && (
                 <button
-                  onClick={() => setArama("")}
+                  onClick={() => { setArama(""); setSayfa(1); }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -1099,13 +1269,13 @@ export function BelgeListesiView() {
             </div>
 
             {/* Yıl */}
-            <Select value={String(yil)} onValueChange={(v) => setYil(Number(v))}>
+            <Select value={String(yil)} onValueChange={(v) => { setYil(Number(v)); setSayfa(1); }}>
               <SelectTrigger className="h-9 text-sm w-[105px] bg-muted/30 border-transparent focus:border-border">
                 <CalendarDays className="h-3.5 w-3.5 mr-1.5 text-muted-foreground/60 shrink-0" />
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {yilSecenekleri.map((y) => (
+                {YIL_SECENEKLERI.map((y: number) => (
                   <SelectItem key={y} value={String(y)}>{y}</SelectItem>
                 ))}
               </SelectContent>
@@ -1215,39 +1385,120 @@ export function BelgeListesiView() {
                 )}
               </div>
 
-              {/* Firma Seçici */}
+              {/* Para Birimi — Çoklu Seçim Chip'leri */}
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider w-full">
-                  Firma
+                  Para Birimi
                 </span>
-                <Select value={firmaId} onValueChange={(v) => { setFirmaId(v ?? "tumu"); setSayfa(1); }}>
-                  <SelectTrigger className="h-8 text-xs w-[200px] bg-background">
-                    <SelectValue placeholder="Tüm Firmalar" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="tumu">Tüm Firmalar</SelectItem>
-                    <SelectItem value="__yok">Firma Yok</SelectItem>
-                    {firmalar.map((f) => (
-                      <SelectItem key={f.id} value={f.id}>{f.ad}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                {aktifFiltreSayisi > 0 && (
+                {([
+                  { deger: "TRY" as ParaBirimi, etiket: "₺ TL", renkAktif: "bg-violet-600 text-white border-violet-600", renkPasif: "border-violet-200 text-violet-700 hover:border-violet-400 dark:border-violet-800 dark:text-violet-400" },
+                  { deger: "USD" as ParaBirimi, etiket: "$ Dolar", renkAktif: "bg-emerald-600 text-white border-emerald-600", renkPasif: "border-emerald-200 text-emerald-700 hover:border-emerald-400 dark:border-emerald-800 dark:text-emerald-400" },
+                  { deger: "EUR" as ParaBirimi, etiket: "€ Euro", renkAktif: "bg-blue-600 text-white border-blue-600", renkPasif: "border-blue-200 text-blue-700 hover:border-blue-400 dark:border-blue-800 dark:text-blue-400" },
+                ] as const).map(({ deger, etiket, renkAktif, renkPasif }) => {
+                  const aktif = seciliParaBirimleri.has(deger);
+                  return (
+                    <button
+                      key={deger}
+                      onClick={() => {
+                        setSeciliParaBirimleri((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(deger)) next.delete(deger);
+                          else next.add(deger);
+                          return next;
+                        });
+                        setSayfa(1);
+                      }}
+                      className={`flex items-center gap-1.5 h-7 px-3 rounded-full border text-xs font-semibold transition-all duration-150
+                        ${aktif ? renkAktif + " shadow-sm" : "bg-background " + renkPasif}
+                      `}
+                    >
+                      {aktif && <CheckSquare className="h-3 w-3" />}
+                      {etiket}
+                    </button>
+                  );
+                })}
+                {seciliParaBirimleri.size > 0 && (
                   <button
-                    onClick={() => { setSeciliDurumlar(new Set()); setFirmaId("tumu"); setSayfa(1); }}
-                    className="h-8 px-3 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 rounded-lg hover:bg-muted transition-colors"
+                    onClick={() => { setSeciliParaBirimleri(new Set()); setSayfa(1); }}
+                    className="h-7 px-2 text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1 rounded-full hover:bg-muted transition-colors"
                   >
-                    <X className="h-3 w-3" /> Tüm Filtreleri Temizle
+                    <X className="h-2.5 w-2.5" /> Sıfırla
                   </button>
                 )}
+              </div>
 
-                {!belgeYukleniyor && (
-                  <span className="ml-auto text-xs text-muted-foreground font-medium">
-                    {belgeler.length} belge
-                  </span>
+              {/* Dosya / Çift Durumu */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider w-full">
+                  Dosya / Çift Durumu
+                </span>
+                {([
+                  { deger: "eksik" as const, etiket: "Eksik Olanlar", renkAktif: "bg-amber-500 text-white border-amber-500", renkPasif: "border-amber-200 text-amber-700 hover:border-amber-400 dark:border-amber-800 dark:text-amber-400" },
+                  { deger: "dekont_eksik" as const, etiket: "Dekont Eksik", renkAktif: "bg-amber-600 text-white border-amber-600", renkPasif: "border-amber-200 text-amber-700 hover:border-amber-400 dark:border-amber-800 dark:text-amber-400" },
+                  { deger: "belge_eksik" as const, etiket: "Belge Eksik", renkAktif: "bg-violet-600 text-white border-violet-600", renkPasif: "border-violet-200 text-violet-700 hover:border-violet-400 dark:border-violet-800 dark:text-violet-400" },
+                  { deger: "cift_yok" as const, etiket: "Çift Yok", renkAktif: "bg-slate-700 text-white border-slate-700", renkPasif: "border-slate-200 text-slate-600 hover:border-slate-400 dark:border-slate-700 dark:text-slate-400" },
+                  { deger: "tam" as const, etiket: "Tam", renkAktif: "bg-emerald-600 text-white border-emerald-600", renkPasif: "border-emerald-200 text-emerald-700 hover:border-emerald-400 dark:border-emerald-800 dark:text-emerald-400" },
+                ] as const).map(({ deger, etiket, renkAktif, renkPasif }) => {
+                  const aktif = dosyaDurumu === deger;
+                  return (
+                    <button
+                      key={deger}
+                      onClick={() => {
+                        setDosyaDurumu((prev) => (prev === deger ? "tumu" : deger));
+                        setSayfa(1);
+                      }}
+                      className={`flex items-center gap-1.5 h-7 px-3 rounded-full border text-xs font-semibold transition-all duration-150
+                        ${aktif ? renkAktif + " shadow-sm" : "bg-background " + renkPasif}
+                      `}
+                    >
+                      {aktif && <CheckSquare className="h-3 w-3" />}
+                      {etiket}
+                    </button>
+                  );
+                })}
+                {dosyaDurumu !== "tumu" && (
+                  <button
+                    onClick={() => { setDosyaDurumu("tumu"); setSayfa(1); }}
+                    className="h-7 px-2 text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1 rounded-full hover:bg-muted transition-colors"
+                  >
+                    <X className="h-2.5 w-2.5" /> Sıfırla
+                  </button>
                 )}
               </div>
+
+              {/* Firma Seçici */}
+              <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider w-full">
+                    Firma
+                  </span>
+                  <Select value={firmaId} onValueChange={(v) => { setFirmaId(v ?? "tumu"); setSayfa(1); }}>
+                    <SelectTrigger className="h-8 text-xs w-[200px] bg-background">
+                      <SelectValue placeholder="Tüm Firmalar" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="tumu">Tüm Firmalar</SelectItem>
+                      <SelectItem value="__yok">Firma Yok</SelectItem>
+                      {firmalar.map((f) => (
+                        <SelectItem key={f.id} value={f.id}>{f.ad}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {aktifFiltreSayisi > 0 && (
+                    <button
+                      onClick={() => { setSeciliDurumlar(new Set()); setSeciliParaBirimleri(new Set()); setFirmaId("tumu"); setDosyaDurumu("tumu"); setSayfa(1); }}
+                      className="h-8 px-3 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 rounded-lg hover:bg-muted transition-colors"
+                    >
+                      <X className="h-3 w-3" /> Tüm Filtreleri Temizle
+                    </button>
+                  )}
+
+                  {!belgeYukleniyor && (
+                    <span className="ml-auto text-xs text-muted-foreground font-medium">
+                      {belgeler.length} belge
+                    </span>
+                  )}
+                </div>
             </div>
           )}
         </div>
@@ -1279,7 +1530,7 @@ export function BelgeListesiView() {
             )}
             {herhangiBirFiltre && (
               <button
-                onClick={() => { setArama(""); setTur("tumu"); setSeciliDurumlar(new Set()); setFirmaId("tumu"); }}
+                onClick={() => { setArama(""); setTur("tumu"); setSeciliDurumlar(new Set()); setSeciliParaBirimleri(new Set()); setFirmaId("tumu"); setDosyaDurumu("tumu"); setSayfa(1); }}
                 className="mt-4 text-sm text-primary hover:underline flex items-center gap-1"
               >
                 <X className="h-3.5 w-3.5" /> Filtreleri temizle
@@ -1323,17 +1574,19 @@ export function BelgeListesiView() {
                   <TableHead className="py-3">
                     <SiralamaBaslik label="Durum" sutun="odeme_durumu" aktif={siralama?.sutun ?? null} yon={siralama?.yon ?? null} onClick={siralamaToggle} />
                   </TableHead>
-                  <TableHead className="w-8 py-3" />
+                  <TableHead className="w-12 py-3" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sayfaBelgeleri.map((belge) => (
-                  <BelgeSatiri
+                   <BelgeSatiri
                     key={belge.id}
                     belge={belge}
                     secili={seciliIds.has(belge.id)}
                     onSecToggle={() => toggleSec(belge.id)}
                     onClick={() => router.push(`/cari/belge/${belge.id}`)}
+                    onDetay={handleDetay}
+                    onEksikDosya={handleEksikDosya}
                     onHizliDuzenle={handleHizliDuzenle}
                     onDuzenle={handleDuzenle}
                     onSil={handleSilOnay}
@@ -1407,6 +1660,8 @@ export function BelgeListesiView() {
                   secili={seciliIds.has(belge.id)}
                   onSecToggle={() => toggleSec(belge.id)}
                   onClick={() => router.push(`/cari/belge/${belge.id}`)}
+                  onDetay={handleDetay}
+                  onEksikDosya={handleEksikDosya}
                   onHizliDuzenle={handleHizliDuzenle}
                   onDuzenle={handleDuzenle}
                   onSil={handleSilOnay}
@@ -1468,44 +1723,12 @@ export function BelgeListesiView() {
         )}
 
         {/* ── Toplu Seçim Alt Çubuğu ── */}
-        {seciliIds.size > 0 && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-3 duration-200">
-            <div className="flex items-center gap-3 bg-foreground text-background rounded-2xl shadow-2xl shadow-black/20 px-5 py-2.5 border border-white/10">
-              <CheckSquare className="h-4 w-4 shrink-0" />
-              <span className="text-sm font-semibold whitespace-nowrap">
-                {seciliIds.size} belge seçildi
-              </span>
-              <div className="h-4 w-px bg-white/20" />
-              <button
-                onClick={() => setSeciliIds(new Set())}
-                className="text-xs opacity-60 hover:opacity-100 transition-opacity flex items-center gap-1"
-              >
-                <X className="h-3 w-3" /> Temizle
-              </button>
-              <Button
-                size="sm"
-                onClick={handleSeciliPdfExport}
-                disabled={exportYukleniyor === "secili-pdf"}
-                className="gap-1.5 h-7 text-xs bg-white/15 text-white hover:bg-white/25 border border-white/20"
-              >
-                {exportYukleniyor === "secili-pdf" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FileDown className="h-3.5 w-3.5" />
-                )}
-                PDF
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => setTopluOdemeAcik(true)}
-                className="gap-1.5 h-7 text-xs bg-white text-foreground hover:bg-white/90"
-              >
-                <CreditCard className="h-3.5 w-3.5" />
-                Toplu Ödeme
-              </Button>
-            </div>
-          </div>
-        )}
+        <TableFloatingBar
+          seciliCount={seciliIds.size}
+          onTemizle={() => setSeciliIds(new Set())}
+          onPdf={handleSeciliPdfExport}
+          goster={{ pdf: true, xlsx: true, docx: false }}
+        />
 
         {/* ── Modals ── */}
         {topluOdemeAcik && (
@@ -1528,6 +1751,20 @@ export function BelgeListesiView() {
           belge={hizliDuzenleBelge}
           acik={!!hizliDuzenleBelge}
           onKapat={() => setHizliDuzenleBelge(null)}
+        />
+
+        {/* ── Belge Detay Sheet ── */}
+        <BelgeDetaySheet
+          belgeId={detayBelgeId}
+          acik={!!detayBelgeId}
+          varsayilanSekme={detaySekme}
+          onKapat={() => setDetayBelgeId(null)}
+          onDuzenle={(id) => router.push(`/cari/belge/${id}/duzenle`)}
+          onSilIste={(id) => {
+            const b = belgeler.find((x) => x.id === id);
+            if (b) setSilinecekBelge(b);
+            setDetayBelgeId(null);
+          }}
         />
 
         {/* ── Belge Silme Onay Modalı ── */}

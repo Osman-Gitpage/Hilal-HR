@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
   Users, Banknote, TrendingDown, HandCoins,
   CheckCircle2, Lock, Clock, FileEdit, Loader2, RotateCcw,
-  ArrowUp, ArrowDown, ArrowUpDown, FileText,
+  ArrowUp, ArrowDown, ArrowUpDown, FileText, CheckSquare, Square,
 } from "lucide-react";
 import { nextSort, compareValues, type SortState } from "@/lib/utils/sort";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,8 @@ import { bordroPdfOnizle } from "@/lib/pdf/bordroPdf";
 import { pusulaPdfOnizle } from "@/lib/pdf/pusulaPdf";
 import { izinRaporPdfOnizle } from "@/lib/pdf/izinRaporPdf";
 import { PdfOnizlemeModal } from "@/components/ui/PdfOnizlemeModal";
+import { useTableSelection } from "@/hooks/useTableSelection";
+import { TableFloatingBar } from "@/components/ui/TableFloatingBar";
 
 // ─────────────────────────────────────────────
 // Durum Badge
@@ -107,6 +109,7 @@ export function MaasListesiView() {
   const { data: ayarlar } = useAyarlar();
   const aylikCalisma = ayarlar?.aylik_calisma_saati ?? VARSAYILAN_AYLIK_CALISMA_SAATI;
   const invalidate = useInvalidateBordro();
+  const { seciliIds, toggleOne, toggleTum, temizle, tumSeciliMi, belirsizMi, seciliCount } = useTableSelection();
 
   // PDF Preview State
   const [pdfOnizlemeAcik, setPdfOnizlemeAcik] = useState(false);
@@ -191,7 +194,7 @@ export function MaasListesiView() {
   }
 
   // Sütun sayısı
-  const COL = 19;
+  const COL = 20;
 
   return (
     <div className="space-y-5">
@@ -270,6 +273,11 @@ export function MaasListesiView() {
         <Table>
           <TableHeader>
               <TableRow className="text-xs">
+                <TableHead className="w-10">
+                  <button onClick={() => toggleTum(bordro_listesi.map(b => b.id))} className="text-muted-foreground hover:text-primary transition-colors">
+                    {tumSeciliMi(bordro_listesi.map(b => b.id)) ? <CheckSquare className="h-3.5 w-3.5 text-primary" /> : <Square className="h-3.5 w-3.5 opacity-40" />}
+                  </button>
+                </TableHead>
                 <TableHead className="sticky left-0 bg-card z-10 w-8">#</TableHead>
                 <TableHead className="sticky left-8 bg-card z-10 min-w-[140px]">
                   <button onClick={() => handleSort("adSoyad")} className="flex items-center hover:text-foreground transition-colors">
@@ -351,7 +359,12 @@ export function MaasListesiView() {
                 const digerMinus = Number(b.icra ?? 0) + ekKesinti + Number(b.iceri_avans_kesinti ?? 0);
 
                 return (
-                  <TableRow key={b.id} className="text-sm hover:bg-muted/40 transition-colors">
+                  <TableRow key={b.id} className={`group text-sm transition-colors ${seciliIds.has(b.id) ? "bg-primary/5 hover:bg-primary/10" : "hover:bg-muted/40"}`}>
+                    <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
+                      <button onClick={() => toggleOne(b.id)} className="text-muted-foreground hover:text-primary transition-colors">
+                        {seciliIds.has(b.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 opacity-20 group-hover:opacity-50" />}
+                      </button>
+                    </TableCell>
                     <TableCell className="sticky left-0 bg-card text-muted-foreground text-xs">{idx + 1}</TableCell>
                     <TableCell className="sticky left-8 bg-card font-medium">
                       <Link
@@ -477,6 +490,12 @@ export function MaasListesiView() {
             aylikCalisma: aylikCalisma,
           })
         }
+      />
+
+      <TableFloatingBar
+        seciliCount={seciliCount}
+        onTemizle={temizle}
+        goster={{ pdf: true, xlsx: true, docx: false }}
       />
 
       {pdfOnizlemeAcik && (
